@@ -6,7 +6,7 @@
  */
 
 import type { GwenEngine, EntityId } from "@gwenjs/core";
-import type { GwenLogger } from "@gwenjs/core";
+import type { IGwenLogger } from "@gwenjs/core";
 import {
   Camera,
   FollowTarget,
@@ -16,8 +16,9 @@ import {
   CameraErrorCodes,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
-  cameraViewportMap,
-  cameraPathStore,
+  clearCameraPath,
+  setCameraPath,
+  setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { LookAtTarget, OrbitBehavior } from "./components.js";
@@ -34,7 +35,7 @@ import type { Camera3DHandle, Box } from "./types.js";
 export function createCamera3DHandle(
   id: EntityId,
   engine: GwenEngine,
-  log: GwenLogger,
+  log: IGwenLogger,
 ): Camera3DHandle {
   function getViewports() {
     return engine.inject("viewportManager");
@@ -44,7 +45,7 @@ export function createCamera3DHandle(
     // ── Shared behaviours ──────────────────────────────────────────────────
 
     follow(targetId, opts) {
-      cameraPathStore.delete(id);
+      clearCameraPath(engine, id);
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
       engine.addComponent(id, FollowTarget, {
@@ -60,7 +61,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, FollowTarget);
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
-      cameraPathStore.delete(id);
+      clearCameraPath(engine, id);
       const cam = engine.getComponent(id, Camera)!;
       engine.addComponent(id, Camera, { ...cam, x, y, z });
     },
@@ -72,7 +73,7 @@ export function createCamera3DHandle(
         throw err;
       }
       engine.removeComponent(id, FollowTarget);
-      cameraPathStore.set(id, { waypoints, opts: opts ?? {}, elapsed: 0 });
+      setCameraPath(engine, id, { waypoints, opts: opts ?? {}, elapsed: 0 });
       engine.addComponent(id, CameraPath, { index: 0, progress: 0 });
     },
 
@@ -98,7 +99,7 @@ export function createCamera3DHandle(
         log.error(`[${CameraErrorCodes.VIEWPORT_NOT_FOUND}] ${err.message} — ${err.hint}`);
         throw err;
       }
-      cameraViewportMap.set(id, viewportId);
+      setCameraViewport(engine, id, viewportId);
     },
 
     shake(intensity, opts) {
@@ -190,7 +191,7 @@ export function createCamera3DHandle(
     orbit(opts) {
       engine.removeComponent(id, FollowTarget);
       engine.removeComponent(id, LookAtTarget);
-      cameraPathStore.delete(id);
+      clearCameraPath(engine, id);
       engine.addComponent(id, OrbitBehavior, {
         targetX: opts.target.x,
         targetY: opts.target.y,

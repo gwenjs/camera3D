@@ -17,7 +17,7 @@ import {
   Camera,
   CameraErrorCodes,
   CameraViewportNotFoundError,
-  cameraViewportMap,
+  setCameraViewport,
 } from "@gwenjs/camera-core";
 import { createCamera3DHandle } from "./camera3d-handle.js";
 import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
@@ -65,11 +65,10 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
     rotZ: 0,
   });
 
-  cameraViewportMap.set(id, viewportId);
+  setCameraViewport(engine, id, viewportId);
 
   onCleanup(() => {
     engine.destroyEntity(id);
-    cameraViewportMap.delete(id);
   });
 
   return createCamera3DHandle(id, engine, engine.logger.child("camera3d:handle"));

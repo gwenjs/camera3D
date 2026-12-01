@@ -1,23 +1,32 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { createEngine } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
-import { getOrCreateCameraManager, getOrCreateViewportManager } from "@gwenjs/renderer-core";
-import { Camera, cameraViewportMap, cameraPathStore } from "@gwenjs/camera-core";
+import { describe, it, expect, afterEach } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
+import { Camera, CameraCorePlugin, getCameraViewport } from "@gwenjs/camera-core";
 import { Camera3DPlugin } from "../src/plugin.js";
 import type { Camera3dService } from "../src/types.js";
 
-beforeEach(() => {
-  cameraViewportMap.clear();
-  cameraPathStore.clear();
+const engines: GwenEngine[] = [];
+
+afterEach(async () => {
+  while (engines.length > 0) await engines.pop()?.stop();
 });
 
 async function makeEngine() {
   const engine = await createEngine({ maxEntities: 100 });
-  getOrCreateCameraManager(engine);
-  const viewports = getOrCreateViewportManager(engine);
-  viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
+  engines.push(engine);
+  await engine.use(RenderHostPlugin());
+  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+  await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
   return engine;
+}
+
+/** The camera entity bound to `viewport` (test-only read through the deprecated live query). */
+function cameraOn(engine: GwenEngine, viewport: string): EntityId | undefined {
+  return [...engine.createLiveQuery([Camera])]
+    .map((entity) => entity.id)
+    .find((id) => getCameraViewport(engine, id) === viewport);
 }
 
 describe("Camera3dService", () => {
@@ -43,13 +52,7 @@ describe("Camera3dService", () => {
     const service = engine.inject("renderer:camera3d");
     service.getCamera3dHandle({ viewport: "main" });
 
-    let camId: EntityId | undefined;
-    for (const [id, vp] of cameraViewportMap) {
-      if (vp === "main") {
-        camId = id;
-        break;
-      }
-    }
+    const camId = cameraOn(engine, "main");
     expect(camId).toBeDefined();
     const cam = engine.getComponent(camId!, Camera);
     expect(cam?.projectionType).toBe(1);
@@ -72,13 +75,7 @@ describe("Camera3dService", () => {
       projection: { type: "orthographic", zoom: 3 },
     });
 
-    let camId: EntityId | undefined;
-    for (const [id, vp] of cameraViewportMap) {
-      if (vp === "main") {
-        camId = id;
-        break;
-      }
-    }
+    const camId = cameraOn(engine, "main");
     const cam = engine.getComponent(camId!, Camera);
     expect(cam?.projectionType).toBe(0);
     expect(cam?.zoom).toBeCloseTo(3);

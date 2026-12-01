@@ -1,22 +1,25 @@
 // tests/camera3d-extension-system.test.ts
-import { describe, it, expect, beforeEach } from "vitest";
-import { createEngine } from "@gwenjs/core";
-import { getOrCreateCameraManager, getOrCreateViewportManager } from "@gwenjs/renderer-core";
-import { Camera, cameraViewportMap, cameraPathStore, CameraPath } from "@gwenjs/camera-core";
+import { describe, it, expect, afterEach } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import type { GwenEngine } from "@gwenjs/core";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
+import { Camera, CameraCorePlugin, CameraPath, setCameraPath, setCameraViewport } from "@gwenjs/camera-core";
 import { LookAtTarget, OrbitBehavior } from "../src/components.js";
 import { Camera3DPlugin } from "../src/plugin.js";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
 
-beforeEach(() => {
-    cameraViewportMap.clear();
-    cameraPathStore.clear();
+const engines: GwenEngine[] = [];
+
+afterEach(async () => {
+    while (engines.length > 0) await engines.pop()?.stop();
 });
 
 async function setup() {
     const engine = await createEngine({ maxEntities: 100 });
-    getOrCreateCameraManager(engine);
-    const viewports = getOrCreateViewportManager(engine);
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
+    engines.push(engine);
+    await engine.use(RenderHostPlugin());
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+    await engine.use(CameraCorePlugin());
     await engine.use(Camera3DPlugin());
     return engine;
 }
@@ -39,9 +42,9 @@ describe("Camera3DExtensionSystem — orbit", () => {
             autoRotate: 0,
             angle: 0,        // angle = 0 → camera at (0, 0, 10) relative to target
         });
-        cameraViewportMap.set(camId, "main");
+        setCameraViewport(engine, camId, "main");
 
-        await engine.advance(16);
+        await engine.advance(1 / 60);
 
         // At angle=0, elevation=0: x = sin(0)*cos(0)*10 = 0, z = cos(0)*cos(0)*10 = 10
         expect(engine.getComponent(camId, Camera)?.x).toBeCloseTo(0);
@@ -65,10 +68,10 @@ describe("Camera3DExtensionSystem — orbit", () => {
             autoRotate: 1,
             angle: 0,
         });
-        cameraViewportMap.set(camId, "main");
+        setCameraViewport(engine, camId, "main");
 
         const angleBefore = engine.getComponent(camId, OrbitBehavior)!.angle;
-        await engine.advance(16); // 16ms = 0.016s
+        await engine.advance(1 / 60);
         const angleAfter = engine.getComponent(camId, OrbitBehavior)!.angle;
         expect(angleAfter).toBeGreaterThan(angleBefore);
     });
@@ -89,9 +92,9 @@ describe("Camera3DExtensionSystem — look-at (fixed point)", () => {
             fixedX: 0, fixedY: 0, fixedZ: 0,
             syncRotation: 0,
         });
-        cameraViewportMap.set(camId, "main");
+        setCameraViewport(engine, camId, "main");
 
-        await engine.advance(16);
+        await engine.advance(1 / 60);
 
         // Camera at (0,0,10) looking at (0,0,0) — should be rotY ≈ Math.PI (180°)
         expect(engine.getComponent(camId, Camera)?.rotY).toBeCloseTo(Math.PI);
@@ -111,11 +114,11 @@ describe("Camera3DExtensionSystem — path look-at", () => {
         const waypoints: CameraWaypoint[] = [
             { position: { x: 10, y: 0, z: 0 }, duration: 2, fov: Math.PI / 6 },
         ];
-        cameraPathStore.set(camId, { waypoints, opts: {}, elapsed: 0 });
+        setCameraPath(engine, camId, { waypoints, opts: {}, elapsed: 0 });
         engine.addComponent(camId, CameraPath, { index: 0, progress: 0 });
-        cameraViewportMap.set(camId, "main");
+        setCameraViewport(engine, camId, "main");
 
-        await engine.advance(16);
+        await engine.advance(1 / 60);
 
         expect(engine.getComponent(camId, Camera)?.fov).toBeCloseTo(Math.PI / 6);
     });
@@ -132,11 +135,11 @@ describe("Camera3DExtensionSystem — path look-at", () => {
         const waypoints: CameraWaypoint[] = [
             { position: { x: 0, y: 0, z: 10 }, duration: 2, lookAt: { x: 0, y: 0, z: 0 } },
         ];
-        cameraPathStore.set(camId, { waypoints, opts: {}, elapsed: 0 });
+        setCameraPath(engine, camId, { waypoints, opts: {}, elapsed: 0 });
         engine.addComponent(camId, CameraPath, { index: 0, progress: 0 });
-        cameraViewportMap.set(camId, "main");
+        setCameraViewport(engine, camId, "main");
 
-        await engine.advance(16);
+        await engine.advance(1 / 60);
 
         // Camera at (0,0,10) looking at (0,0,0) → rotY ≈ Math.PI
         expect(engine.getComponent(camId, Camera)?.rotY).toBeCloseTo(Math.PI);
