@@ -2,14 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/hooks]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  lint:
-    name: Lint & Format
+  stack:
+    name: Lint, build and test on the stack
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -18,46 +21,59 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: node scripts/check-governance.mjs
-
-  typescript:
-    name: TypeScript
-    runs-on: ubuntu-latest
-    needs: [lint]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # A dot directory: nothing in the plugin walks it.
+      - name: Fetch the stack scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 10
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          repository: gwenjs/gwen
+          ref: v1-alpha
+          path: .gwen-stack
+          sparse-checkout: scripts/stack
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Find the latest green stack run
+        id: stack-run
+        env:
+          GH_TOKEN: ${{ secrets.STACK_TOKEN || github.token }}
+        run: |
+          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch v1-alpha --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::error::no green push run of ci.yml on v1-alpha in gwenjs/gwen"
+            exit 1
+          fi
+          live="$(gh api "repos/gwenjs/gwen/actions/runs/$run_id/artifacts?name=stack-tarballs" --jq '[.artifacts[] | select(.name == "stack-tarballs" and .expired == false)] | length')"
+          if [ "$live" = "0" ]; then
+            echo "::error::run $run_id has no live stack-tarballs: it is kept 7 days, rerun ci.yml on v1-alpha"
+            exit 1
+          fi
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Download stack-tarballs from the latest green run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        run: pnpm build
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Test
-        run: pnpm test
+          name: stack-tarballs
+          path: ${{ runner.temp }}/stack
+          repository: gwenjs/gwen
+          run-id: ${{ steps.stack-run.outputs.run-id }}
+          github-token: ${{ secrets.STACK_TOKEN || github.token }}
+      - name: Install the stack, check and test
+        run: |
+          # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
+            --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
+            --cmd "pnpm lint" --cmd "pnpm format:check" --cmd "node scripts/check-governance.mjs" \
+            --cmd "pnpm build" --cmd "pnpm typecheck" --cmd "pnpm test"
 
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [lint, typescript]
+    needs: [stack]
     if: always()
     steps:
       - name: Check all jobs
         run: |
-          if [ "${{ needs.lint.result }}"       != "success" ] || \
-             [ "${{ needs.typescript.result }}" != "success" ]; then
-            echo "❌ CI failed"
+          if [ "${{ needs.stack.result }}" != "success" ]; then
+            echo "CI failed"
             exit 1
           fi
-          echo "✅ All checks passed"
+          echo "All checks passed"

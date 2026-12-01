@@ -6,3 +6,4 @@ dist/
 
 docs/superpowers/
 docs/.vitepress/cache/
+.npmrc
