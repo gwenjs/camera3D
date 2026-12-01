@@ -19,7 +19,7 @@ export default defineConfig({
 })
 ```
 
-Cela enregistre `Camera3DPlugin`, `Camera3DExtensionSystem` et l'auto-import `use3DCamera`.
+Cela enregistre `Camera3DPlugin` (il exécute lui-même la frame d'orbite, de visée et de chemin) et l'auto-import `use3DCamera`.
 
 ## Créer votre première caméra
 
