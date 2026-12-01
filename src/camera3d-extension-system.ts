@@ -2,8 +2,9 @@
 /**
  * @file Camera3DExtensionSystem — applies look-at and orbit transforms.
  *
- * Runs in the `onBeforeUpdate` phase composable (`engine:before-update`, `dt` in seconds)
- * so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem runs in `onAfterUpdate`.
+ * Runs on `engine:before-update` (`dt` in seconds), through `onBeforeUpdate` for the system and
+ * `engine.hooks` for the plugin, so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem
+ * runs in `onAfterUpdate`.
  *
  * Look-at math:
  *   direction = normalize(target - camera_position)
@@ -18,10 +19,10 @@
 
 import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
 import { useEngine } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId, GwenEngine } from "@gwenjs/core";
 import { Camera, CameraPath, getCameraPath } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
-import { LookAtTarget, OrbitBehavior } from "./components";
+import { LookAtTarget, OrbitBehavior } from "./components.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
   const len = Math.sqrt(x * x + y * y + z * z);
@@ -29,22 +30,20 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
   return [x / len, y / len, z / len];
 }
 
+/** Same signature as `engine.createQuery` and `useQuery`. */
+type CreateQuery = GwenEngine["createQuery"];
+
 /**
- * 3D camera extension system.
- *
- * Processes `OrbitBehavior`, `LookAtTarget`, and camera path waypoint look-at transformations
- * before the main `CameraSystem` runs. Computes rotation and position for orbiting and
- * look-at cameras each frame. The three loops are chunk loops: they read and write the
- * component columns in place.
+ * Builds the three queries (orbit, look-at, path) with `createQuery` and returns the frame that
+ * transforms them. `dt` is in seconds.
  */
-export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
-  const engine = useEngine();
-  const orbitQuery = useQuery([Camera, OrbitBehavior]);
-  const lookAtQuery = useQuery([Camera, LookAtTarget]);
-  const pathQuery = useQuery([Camera, CameraPath]);
+function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt: number) => void {
+  const orbitQuery = createQuery([Camera, OrbitBehavior]);
+  const lookAtQuery = createQuery([Camera, LookAtTarget]);
+  const pathQuery = createQuery([Camera, CameraPath]);
 
   // `dt` is in seconds.
-  onBeforeUpdate((dt) => {
+  return (dt) => {
     // ── OrbitBehavior ────────────────────────────────────────────────────────
 
     for (const chunk of orbitQuery) {
@@ -162,5 +161,30 @@ export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", (
         }
       }
     }
-  });
+  };
+}
+
+/**
+ * Registers the extension frame on `engine.hooks`, for a plugin `setup`. The scoped hooks of the
+ * setup engine remove it on `unuse` and on `stop`.
+ */
+export function installCamera3DExtension(engine: GwenEngine): void {
+  // The plugin queries live until `engine:stop` (no public release API).
+  engine.hooks.hook(
+    "engine:before-update",
+    createExtensionFrame(engine, (components, key) => engine.createQuery(components, key)),
+  );
+}
+
+/**
+ * 3D camera extension system.
+ *
+ * Processes `OrbitBehavior`, `LookAtTarget`, and camera path waypoint look-at transformations
+ * before the main `CameraSystem` runs. Computes rotation and position for orbiting and
+ * look-at cameras each frame. The three loops are chunk loops: they read and write the
+ * component columns in place.
+ */
+export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
+  const engine = useEngine();
+  onBeforeUpdate(createExtensionFrame(engine, useQuery));
 });

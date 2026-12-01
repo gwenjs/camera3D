@@ -1,7 +1,7 @@
 /**
  * @file Camera3D plugin factory.
  *
- * Installs the Camera3DExtensionSystem (orbit, look-at and path transformations)
+ * Runs the camera3d extension frame (orbit, look-at and path transformations)
  * and registers the Camera3dService under 'camera3d'.
  */
 
@@ -13,7 +13,7 @@ import {
   CameraViewportNotFoundError,
   setCameraViewport,
 } from "@gwenjs/camera-core";
-import { Camera3DExtensionSystem } from "./camera3d-extension-system.js";
+import { installCamera3DExtension } from "./camera3d-extension-system.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
 import type { Camera3dOptions, Camera3dService, Use3DCameraOpts, Camera3DHandle } from "./types.js";
 
@@ -24,7 +24,7 @@ const DEFAULTS: Camera3dOptions = { layers: { main: { order: 0 } } };
  *
  * Requires the `camera-core` plugin (it rejects with a `GwenPluginDependencyError`
  * otherwise). The camera manager and the viewport manager come from the render
- * host, not from this plugin. It installs the Camera3DExtensionSystem and
+ * host, not from this plugin. It registers the extension frame on `engine:before-update` and
  * registers the `Camera3dService` under `'camera3d'`.
  *
  * @example
@@ -44,7 +44,7 @@ export const Camera3DPlugin = definePlugin(
     name: "@gwenjs/camera3d",
     requires: { plugins: ["camera-core"], services: ["viewportManager"] },
     async setup(engine: GwenEngine) {
-      await engine.use(Camera3DExtensionSystem());
+      installCamera3DExtension(engine);
 
       const log = engine.inject("logger").child("camera3d:service");
 
