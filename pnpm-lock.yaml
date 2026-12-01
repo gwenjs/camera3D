@@ -23,6 +23,9 @@ importers:
       '@gwenjs/renderer-core':
         specifier: 1.0.0-integration.20261201082923.gd69acf0
         version: 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/schema':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
