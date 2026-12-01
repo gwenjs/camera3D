@@ -431,7 +431,7 @@ describe("camera3D on the camera-core per-engine verbs", () => {
   it("getCamera3dHandle binds the camera to its viewport on the engine that created it", async () => {
     const a = await makeHandleEngine();
     const b = await makeHandleEngine();
-    a.engine.inject("renderer:camera3d").getCamera3dHandle({ viewport: "main" });
+    a.engine.inject("camera3d").getCamera3dHandle({ viewport: "main" });
 
     expect(cameraIds(a.engine).map((id) => getCameraViewport(a.engine, id))).toContain("main");
     expect(cameraIds(b.engine).map((id) => getCameraViewport(b.engine, id))).not.toContain("main");
