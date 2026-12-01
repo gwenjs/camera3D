@@ -7,23 +7,22 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@gwenjs/camera-core':
-        specifier: ^0.1.2
-        version: 0.1.2
-      '@gwenjs/core':
-        specifier: ^0.2.2
-        version: 0.2.2
-      '@gwenjs/kit':
-        specifier: ^0.2.1
-        version: 0.2.1
-      '@gwenjs/math':
-        specifier: ^0.1.1
-        version: 0.1.1
-      '@gwenjs/renderer-core':
-        specifier: ^0.4.2
-        version: 0.4.2
     devDependencies:
+      '@gwenjs/camera-core':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/core':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/kit':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/math':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/renderer-core':
+        specifier: 1.0.0-integration.20261201082923.gd69acf0
+        version: 1.0.0-integration.20261201082923.gd69acf0
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -44,10 +43,10 @@ importers:
         version: 8.4.0(@types/node@26.6.11)
       vite-plugin-dts:
         specifier: ^5.1.2
-        version: 5.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11))
+        version: 5.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11))
       vitepress:
         specifier: ^1.6.4
-        version: 1.6.4(@algolia/client-search@5.50.1)(@types/node@26.6.11)(lightningcss@1.33.0)(postcss@8.5.9)(search-insights@2.17.3)(typescript@7.0.2)
+        version: 1.6.4(@algolia/client-search@5.50.1)(@types/node@26.6.11)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@7.0.2)
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11))
@@ -308,23 +307,23 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gwenjs/camera-core@0.1.2':
-    resolution: {integrity: sha512-e0s7cRjk8oHy/67WYgGzYNolmurwoSD9ZVdKCbZz7UkPwMTZlJK8TQoBefuFgACoeO33bu5fNTDRamq/9JPyEg==}
+  '@gwenjs/camera-core@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-Yip1eiV4NHrUoHXsqDvCFJsIArS5j/FLoinImD54ymxVvRlXcZ0X7O3yyPOa5Slj4DRZwPc41l5bRXqd65SURw==}
 
-  '@gwenjs/core@0.2.2':
-    resolution: {integrity: sha512-+4qgKvNZuDEpk2DqV84S1K9tH4RWo7eIdGn6Rgk/KOTM5cuQITjvY4wvLQ5mjvW47BN1YgYe+Q2F7zaR/j51Ug==}
+  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-aUSc8/Ls/CiSo8nHfyJUTDOKrCIkqEKWAg0utFNBCPX6MroO84JUZgSh4bi/cur7zXt668Vd71IiEZdHaO5jDg==}
 
-  '@gwenjs/kit@0.2.1':
-    resolution: {integrity: sha512-VKsquDozrJTcqNx4wWzd54RmTvxwm0BFQe4WiOTouqPIUcuL5h28ysCSK+L3oyxkjPtE0W+CYn6oOhKEbofjtw==}
+  '@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-SXbWZ1IZOYT7iTPSY701040gSmISh3Bkbw3r41n7eCq/SMH5PQIwuAR6B2LIsn34i/8wwGjzXFhF19HachSJcg==}
 
-  '@gwenjs/math@0.1.1':
-    resolution: {integrity: sha512-LBz868ZBxvADW1zKaqqz8EJp70ouMesL5VJaze2ga6I9DlO3rOFMNPQSSFmmSdEYx+12crf2Q2CfVvJVTqvnQQ==}
+  '@gwenjs/math@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-fk1OjpvGa9qsFCngIcoaMhWRBnMB3QQUIbuxEzaOKWGqrMnY/ipE50tSCRx04isqB+Fp9EvZ+A+vTm1tj0S5OQ==}
 
-  '@gwenjs/renderer-core@0.4.2':
-    resolution: {integrity: sha512-idJZlq3evifEfaSRCEbn3zcm4JdJLHaU+wBFpw1RP4ZRsrTz6Vbg1bQcy9j+pdPpfdxunbtWzCqoAzHPeywfRw==}
+  '@gwenjs/renderer-core@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-XKAZnx+hKq2IMmgeMlxi44XCnhuIKMHYX3h3JYY/GHmNykUkT+H5mE4p02Fe876De7C1Fo8u5V4t1eRqw2AQdA==}
 
-  '@gwenjs/schema@0.1.1':
-    resolution: {integrity: sha512-nPNl/iCn3vAZwOSgeWzVAPRtaztIFMvB7TNT0/yQ2tm8ropU02MbjOJwU3Tef2oP9/8HaF7x0bL+HVHR4d1vbQ==}
+  '@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0':
+    resolution: {integrity: sha512-JnKhy0Ce4FC++2rl2bae9rlhSqzfsEAvwfKtYZEBm2HwR32XKmNd23SfdFPdOfCWBs5N9uQXoQiu7T2M86GTmg==}
 
   '@iconify-json/simple-icons@1.2.77':
     resolution: {integrity: sha512-oaENvo6C3BkAEWMlcQA3XemxU9v2SFOTlApSUCODAkIu1haeLCjzrmH3HgmGqjRnJjM+LevO8sA+MgdMHBFBDA==}
@@ -1284,9 +1283,6 @@ packages:
       supports-color:
         optional: true
 
-  defu@6.1.7:
-    resolution: {integrity: sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ==}
-
   dequal@2.0.3:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}
     engines: {node: '>=6'}
@@ -1769,9 +1765,6 @@ packages:
   ufo@1.6.3:
     resolution: {integrity: sha512-yDJTmhydvl5lJzBmy/hyOAA0d+aqCBuwl818haVdYCRrWV84o7YyeVm4QlVHStqNrrJSTb6jKuFAVqAFsr+K3Q==}
 
-  unctx@2.5.0:
-    resolution: {integrity: sha512-p+Rz9x0R7X+CYDkT+Xg8/GhpcShTlU8n+cf9OtOEf7zEQsNcCZO1dPKNRDqvUTaq+P32PMMkxWHwfrxkqfqAYg==}
-
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
@@ -2220,34 +2213,35 @@ snapshots:
   '@esbuild/win32-x64@0.21.5':
     optional: true
 
-  '@gwenjs/camera-core@0.1.2':
+  '@gwenjs/camera-core@1.0.0-integration.20261201082923.gd69acf0':
     dependencies:
-      '@gwenjs/core': 0.2.2
-      '@gwenjs/kit': 0.2.1
-      '@gwenjs/math': 0.1.1
-      '@gwenjs/renderer-core': 0.4.2
+      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/kit': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/math': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/renderer-core': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/schema': 1.0.0-integration.20261201082923.gd69acf0
 
-  '@gwenjs/core@0.2.2':
+  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':
     dependencies:
-      '@gwenjs/math': 0.1.1
-      '@gwenjs/schema': 0.1.1
+      '@gwenjs/kit': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/math': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/schema': 1.0.0-integration.20261201082923.gd69acf0
       hookable: 6.1.0
-      unctx: 2.5.0
 
-  '@gwenjs/kit@0.2.1':
+  '@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0':
     dependencies:
-      '@gwenjs/core': 0.2.2
-      '@gwenjs/schema': 0.1.1
+      '@gwenjs/schema': 1.0.0-integration.20261201082923.gd69acf0
 
-  '@gwenjs/math@0.1.1': {}
+  '@gwenjs/math@1.0.0-integration.20261201082923.gd69acf0': {}
 
-  '@gwenjs/renderer-core@0.4.2':
+  '@gwenjs/renderer-core@1.0.0-integration.20261201082923.gd69acf0':
     dependencies:
-      '@gwenjs/core': 0.2.2
+      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/kit': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/math': 1.0.0-integration.20261201082923.gd69acf0
+      '@gwenjs/schema': 1.0.0-integration.20261201082923.gd69acf0
 
-  '@gwenjs/schema@0.1.1':
-    dependencies:
-      defu: 6.1.7
+  '@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0': {}
 
   '@iconify-json/simple-icons@1.2.77':
     dependencies:
@@ -2571,7 +2565,7 @@ snapshots:
     dependencies:
       ajv: 8.18.0
       ajv-draft-04: 1.0.0(ajv@8.18.0)
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.18.0)
       fs-extra: 11.3.4
       import-lazy: 4.0.0
       jju: 1.4.0
@@ -2888,8 +2882,8 @@ snapshots:
       ajv: 8.18.0
     optional: true
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.18.0):
+    optionalDependencies:
       ajv: 8.18.0
     optional: true
 
@@ -2957,13 +2951,9 @@ snapshots:
 
   csstype@3.2.3: {}
 
-  debug@4.4.3(supports-color@8.1.1):
+  debug@4.4.3:
     dependencies:
       ms: 2.1.3
-    optionalDependencies:
-      supports-color: 8.1.1
-
-  defu@6.1.7: {}
 
   dequal@2.0.3: {}
 
@@ -3510,13 +3500,6 @@ snapshots:
 
   ufo@1.6.3: {}
 
-  unctx@2.5.0:
-    dependencies:
-      acorn: 8.16.0
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-      unplugin: 2.3.11
-
   undici-types@8.9.0: {}
 
   unist-util-is@6.0.1:
@@ -3545,12 +3528,12 @@ snapshots:
   universalify@2.0.1:
     optional: true
 
-  unplugin-dts@1.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)):
+  unplugin-dts@1.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)):
     dependencies:
       '@rollup/pluginutils': 5.3.0(rollup@4.60.1)
       '@volar/typescript': 2.4.28
       compare-versions: 6.1.1
-      debug: 4.4.3(supports-color@8.1.1)
+      debug: 4.4.3
       glob-to-regexp: 0.4.1
       kolorist: 1.8.0
       local-pkg: 1.1.2
@@ -3582,9 +3565,9 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-plugin-dts@5.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)):
+  vite-plugin-dts@5.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)):
     dependencies:
-      unplugin-dts: 1.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11))
+      unplugin-dts: 1.1.2(@microsoft/api-extractor@7.58.2(@types/node@26.6.11))(rolldown@1.3.4)(rollup@4.60.1)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11))
     optionalDependencies:
       '@microsoft/api-extractor': 7.58.2(@types/node@26.6.11)
       rollup: 4.60.1
@@ -3620,7 +3603,7 @@ snapshots:
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
 
-  vitepress@1.6.4(@algolia/client-search@5.50.1)(@types/node@26.6.11)(lightningcss@1.33.0)(postcss@8.5.9)(search-insights@2.17.3)(typescript@7.0.2):
+  vitepress@1.6.4(@algolia/client-search@5.50.1)(@types/node@26.6.11)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@7.0.2):
     dependencies:
       '@docsearch/css': 3.8.2
       '@docsearch/js': 3.8.2(@algolia/client-search@5.50.1)(search-insights@2.17.3)
@@ -3641,7 +3624,7 @@ snapshots:
       vite: 5.4.21(@types/node@26.6.11)(lightningcss@1.33.0)
       vue: 3.5.32(typescript@7.0.2)
     optionalDependencies:
-      postcss: 8.5.9
+      postcss: 8.5.34
     transitivePeerDependencies:
       - '@algolia/client-search'
       - '@types/node'

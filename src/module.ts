@@ -19,9 +19,13 @@ export default defineGwenModule<Camera3dOptions>({
     layers: { main: { order: 0 } },
   },
   async setup(options, kit) {
-    const { Camera3DPlugin } = await import("./plugin");
-
-    kit.addPlugin(Camera3DPlugin(options));
+    kit.addPlugin({
+      src: "@gwenjs/camera3d",
+      export: "Camera3DPlugin",
+      name: "@gwenjs/camera3d",
+      requires: { plugins: ["camera-core"] },
+      options,
+    });
 
     kit.addAutoImports([{ name: "use3DCamera", from: "@gwenjs/camera3d" }]);
   },

@@ -1,19 +1,17 @@
 /**
  * @file Camera3D plugin factory.
  *
- * Sets up runtime infrastructure for 3D camera management, including the
- * Camera3DExtensionSystem for handling orbit and look-at transformations,
+ * Installs the Camera3DExtensionSystem (orbit, look-at and path transformations)
  * and registers the Camera3dService under 'renderer:camera3d'.
  */
 
 import { useEngine } from "@gwenjs/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
-import { getOrCreateCameraManager, getOrCreateViewportManager } from "@gwenjs/renderer-core";
 import {
   Camera,
   CameraErrorCodes,
   CameraViewportNotFoundError,
-  cameraViewportMap,
+  setCameraViewport,
 } from "@gwenjs/camera-core";
 import { Camera3DExtensionSystem } from "./camera3d-extension-system.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
@@ -22,31 +20,36 @@ import type { Camera3dOptions, Camera3dService, Use3DCameraOpts, Camera3DHandle 
 /**
  * GWEN plugin that enables 3D camera functionality.
  *
- * Initializes the camera manager, viewport manager, Camera3DExtensionSystem,
- * and registers the `Camera3dService` under `'renderer:camera3d'`.
+ * Requires the `camera-core` plugin (it rejects with a `GwenPluginDependencyError`
+ * otherwise). The camera manager and the viewport manager come from the render
+ * host, not from this plugin. It installs the Camera3DExtensionSystem and
+ * registers the `Camera3dService` under `'renderer:camera3d'`.
  *
  * @example
  * ```ts
+ * import { CameraCorePlugin } from "@gwenjs/camera-core"
+ * import { RenderHostPlugin } from "@gwenjs/renderer-core"
  * import { Camera3DPlugin } from "@gwenjs/camera3d"
  *
+ * await engine.use(RenderHostPlugin())
+ * await engine.use(CameraCorePlugin())
  * await engine.use(Camera3DPlugin())
  * ```
  */
 export const Camera3DPlugin = definePlugin((_options?: Camera3dOptions) => ({
   name: "@gwenjs/camera3d",
+  requires: { plugins: ["camera-core"] },
   async setup() {
     const engine = useEngine();
 
-    getOrCreateCameraManager(engine);
-    getOrCreateViewportManager(engine);
-    await engine.use(Camera3DExtensionSystem);
+    await engine.use(Camera3DExtensionSystem());
 
     const log = engine.inject("logger").child("camera3d:service");
 
     const service: Camera3dService = {
       getCamera3dHandle(opts: Use3DCameraOpts = {}): Camera3DHandle | null {
         const viewportId = opts.viewport ?? "main";
-        const viewports = engine.inject("viewportManager") as unknown as Map<string, unknown>;
+        const viewports = engine.inject("viewportManager");
 
         if (!viewports.get(viewportId)) {
           const err = new CameraViewportNotFoundError(viewportId);
@@ -74,7 +77,7 @@ export const Camera3DPlugin = definePlugin((_options?: Camera3dOptions) => ({
           rotZ: 0,
         });
 
-        cameraViewportMap.set(id, viewportId);
+        setCameraViewport(engine, id, viewportId);
 
         return createCamera3DHandle(id, engine, log);
       },

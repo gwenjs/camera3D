@@ -3,7 +3,7 @@
  * @file 3D-specific ECS components.
  *
  * `LookAtTarget` and `OrbitBehavior` extend the camera pipeline.
- * They are applied by `Camera3DExtensionSystem` (onBeforeUpdate) which writes
+ * They are applied by `Camera3DExtensionSystem` (`onBeforeUpdate` phase, `engine:before-update`) which writes
  * the computed euler angles into `Camera.rotX/Y/Z` before `CameraSystem` reads them.
  */
 

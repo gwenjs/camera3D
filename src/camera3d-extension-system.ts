@@ -2,8 +2,8 @@
 /**
  * @file Camera3DExtensionSystem — applies look-at and orbit transforms.
  *
- * Runs in `onBeforeUpdate` so Camera.rotX/Y/Z and Camera.x/y/z are ready
- * when CameraSystem runs in `onAfterUpdate`.
+ * Runs in the `onBeforeUpdate` phase composable (`engine:before-update`, `dt` in seconds)
+ * so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem runs in `onAfterUpdate`.
  *
  * Look-at math:
  *   direction = normalize(target - camera_position)
@@ -19,8 +19,8 @@
 import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
 import { useEngine } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/core";
-import { Camera, CameraPath, cameraPathStore } from "@gwenjs/camera-core";
-import { Vec3 } from "@gwenjs/math";
+import { Camera, CameraPath, getCameraPath } from "@gwenjs/camera-core";
+import type { Vec3 } from "@gwenjs/math";
 import { LookAtTarget, OrbitBehavior } from "./components";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
@@ -34,7 +34,8 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
  *
  * Processes `OrbitBehavior`, `LookAtTarget`, and camera path waypoint look-at transformations
  * before the main `CameraSystem` runs. Computes rotation and position for orbiting and
- * look-at cameras each frame.
+ * look-at cameras each frame. The three loops are chunk loops: they read and write the
+ * component columns in place.
  */
 export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
   const engine = useEngine();
@@ -42,130 +43,123 @@ export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", (
   const lookAtQuery = useQuery([Camera, LookAtTarget]);
   const pathQuery = useQuery([Camera, CameraPath]);
 
+  // `dt` is in seconds.
   onBeforeUpdate((dt) => {
-    const dtSeconds = dt / 1000;
-
     // ── OrbitBehavior ────────────────────────────────────────────────────────
 
-    for (const entity of orbitQuery) {
-      const id = entity.id;
-      const orbit = engine.getComponent(id, OrbitBehavior)!;
-      const cam = engine.getComponent(id, Camera)!;
+    for (const chunk of orbitQuery) {
+      const orbit = chunk.get(OrbitBehavior);
+      const cam = chunk.get(Camera);
 
-      const newAngle = orbit.autoRotate === 1 ? orbit.angle + orbit.speed * dtSeconds : orbit.angle;
+      for (let row = 0; row < chunk.count; row += 1) {
+        const targetX = orbit.targetX[row]!;
+        const targetY = orbit.targetY[row]!;
+        const targetZ = orbit.targetZ[row]!;
+        const radius = orbit.radius[row]!;
+        const elevation = orbit.elevation[row]!;
 
-      const x = orbit.targetX + orbit.radius * Math.sin(newAngle) * Math.cos(orbit.elevation);
-      const y = orbit.targetY + orbit.radius * Math.sin(orbit.elevation);
-      const z = orbit.targetZ + orbit.radius * Math.cos(newAngle) * Math.cos(orbit.elevation);
+        const newAngle =
+          orbit.autoRotate[row] === 1
+            ? orbit.angle[row]! + orbit.speed[row]! * dt
+            : orbit.angle[row]!;
 
-      // Look at the orbit target
-      const dx = orbit.targetX - x;
-      const dy = orbit.targetY - y;
-      const dz = orbit.targetZ - z;
-      const [nx, ny, nz] = normalize(dx, dy, dz);
-      const rotY = Math.atan2(nx, nz);
-      const rotX = -Math.asin(ny);
+        const x = targetX + radius * Math.sin(newAngle) * Math.cos(elevation);
+        const y = targetY + radius * Math.sin(elevation);
+        const z = targetZ + radius * Math.cos(newAngle) * Math.cos(elevation);
 
-      engine.addComponent(id, OrbitBehavior, { ...orbit, angle: newAngle });
-      engine.addComponent(id, Camera, { ...cam, x, y, z, rotX, rotY });
+        // Look at the orbit target
+        const [nx, ny, nz] = normalize(targetX - x, targetY - y, targetZ - z);
+
+        orbit.angle[row] = newAngle;
+        cam.x[row] = x;
+        cam.y[row] = y;
+        cam.z[row] = z;
+        cam.rotX[row] = -Math.asin(ny);
+        cam.rotY[row] = Math.atan2(nx, nz);
+      }
     }
 
     // ── LookAtTarget ─────────────────────────────────────────────────────────
 
-    for (const entity of lookAtQuery) {
-      const id = entity.id;
-      const lookAt = engine.getComponent(id, LookAtTarget)!;
-      const cam = engine.getComponent(id, Camera)!;
+    for (const chunk of lookAtQuery) {
+      const lookAt = chunk.get(LookAtTarget);
+      const cam = chunk.get(Camera);
 
-      let tx: number;
-      let ty: number;
-      let tz: number;
-
-      if (lookAt.entityId > 0n) {
-        // u64 fields are typed as bigint — cast to EntityId for getComponent
-        const targetEntityId = lookAt.entityId as EntityId;
-        if (lookAt.syncRotation === 1) {
-          // first-person: copy rotation directly from target entity
-          const targetCam = engine.getComponent(targetEntityId, Camera);
-          if (!targetCam) continue;
-          engine.addComponent(id, Camera, {
-            ...cam,
-            rotX: targetCam.rotX,
-            rotY: targetCam.rotY,
-            rotZ: targetCam.rotZ,
-          });
-          continue;
-        }
-        const targetCam = engine.getComponent(targetEntityId, Camera);
-        if (!targetCam) continue;
-        tx = targetCam.x;
-        ty = targetCam.y;
-        tz = targetCam.z;
-      } else {
-        tx = lookAt.fixedX;
-        ty = lookAt.fixedY;
-        tz = lookAt.fixedZ;
-      }
-
-      const dx = tx - cam.x;
-      const dy = ty - cam.y;
-      const dz = tz - cam.z;
-      const [nx, ny, nz] = normalize(dx, dy, dz);
-      engine.addComponent(id, Camera, {
-        ...cam,
-        rotY: Math.atan2(nx, nz),
-        rotX: -Math.asin(ny),
-      });
-    }
-
-    // ── CameraPath — 3D waypoint look-at and fov ─────────────────────────────
-
-    for (const entity of pathQuery) {
-      const id = entity.id;
-      const pathData = cameraPathStore.get(id);
-      if (!pathData) continue;
-
-      const pathComp = engine.getComponent(id, CameraPath)!;
-      const wp = pathData.waypoints[pathComp.index as number];
-      if (!wp) continue;
-
-      // Read current camera state once; update incrementally via spread
-      let cam = engine.getComponent(id, Camera)!;
-
-      // Apply fov interpolation if the waypoint declares one
-      if (wp.fov !== undefined) {
-        cam = { ...cam, fov: wp.fov };
-        engine.addComponent(id, Camera, cam);
-      }
-
-      // Apply look-at if the waypoint declares one
-      if (wp.lookAt !== undefined) {
-        const target = wp.lookAt;
+      for (let row = 0; row < chunk.count; row += 1) {
         let tx: number;
         let ty: number;
         let tz: number;
 
-        if (typeof target === "bigint") {
-          const targetCam = engine.getComponent(target, Camera);
+        // TEMPORARY (gwenjs/gwen#233, until gwenjs/gwen#276): `entityId` is a u64 field, so it
+        // has no column. It is read per row; `Types.entity` + `useComponentLookup` replace both reads.
+        const targetId = engine.getComponent(chunk.entityId(row), LookAtTarget)!.entityId;
+
+        if (targetId > 0n) {
+          const targetCam = engine.getComponent(targetId as EntityId, Camera);
           if (!targetCam) continue;
+          if (lookAt.syncRotation[row] === 1) {
+            // first-person: copy rotation directly from target entity
+            cam.rotX[row] = targetCam.rotX;
+            cam.rotY[row] = targetCam.rotY;
+            cam.rotZ[row] = targetCam.rotZ;
+            continue;
+          }
           tx = targetCam.x;
           ty = targetCam.y;
           tz = targetCam.z;
         } else {
-          tx = (target as Vec3).x;
-          ty = (target as Vec3).y;
-          tz = (target as Vec3).z;
+          tx = lookAt.fixedX[row]!;
+          ty = lookAt.fixedY[row]!;
+          tz = lookAt.fixedZ[row]!;
         }
 
-        const dx = tx - cam.x;
-        const dy = ty - cam.y;
-        const dz = tz - cam.z;
-        const [nx, ny, nz] = normalize(dx, dy, dz);
-        engine.addComponent(id, Camera, {
-          ...cam,
-          rotY: Math.atan2(nx, nz),
-          rotX: -Math.asin(ny),
-        });
+        const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
+        cam.rotY[row] = Math.atan2(nx, nz);
+        cam.rotX[row] = -Math.asin(ny);
+      }
+    }
+
+    // ── CameraPath — 3D waypoint look-at and fov ─────────────────────────────
+
+    for (const chunk of pathQuery) {
+      const path = chunk.get(CameraPath);
+      const cam = chunk.get(Camera);
+
+      for (let row = 0; row < chunk.count; row += 1) {
+        const pathData = getCameraPath(engine, chunk.entityId(row));
+        if (!pathData) continue;
+
+        const wp = pathData.waypoints[path.index[row]!];
+        if (!wp) continue;
+
+        // Apply fov interpolation if the waypoint declares one
+        if (wp.fov !== undefined) {
+          cam.fov[row] = wp.fov;
+        }
+
+        // Apply look-at if the waypoint declares one
+        if (wp.lookAt !== undefined) {
+          const target = wp.lookAt;
+          let tx: number;
+          let ty: number;
+          let tz: number;
+
+          if (typeof target === "bigint") {
+            const targetCam = engine.getComponent(target, Camera);
+            if (!targetCam) continue;
+            tx = targetCam.x;
+            ty = targetCam.y;
+            tz = targetCam.z;
+          } else {
+            tx = (target as Vec3).x;
+            ty = (target as Vec3).y;
+            tz = (target as Vec3).z;
+          }
+
+          const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
+          cam.rotY[row] = Math.atan2(nx, nz);
+          cam.rotX[row] = -Math.asin(ny);
+        }
       }
     }
   });

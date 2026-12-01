@@ -1,22 +1,25 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { createEngine } from "@gwenjs/core";
-import { getOrCreateCameraManager, getOrCreateViewportManager } from "@gwenjs/renderer-core";
-import { Camera, CameraShake, cameraViewportMap, cameraPathStore } from "@gwenjs/camera-core";
+import { describe, it, expect, afterEach } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import type { GwenEngine } from "@gwenjs/core";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
+import { Camera, CameraCorePlugin, CameraShake, setCameraViewport } from "@gwenjs/camera-core";
 import { CameraViewportNotFoundError, CameraEmptyPathError } from "@gwenjs/camera-core";
 import { LookAtTarget, OrbitBehavior } from "../src/components.js";
 import { createCamera3DHandle } from "../src/camera3d-handle.js";
 import { Camera3DPlugin } from "../src/plugin.js";
 
-beforeEach(() => {
-    cameraViewportMap.clear();
-    cameraPathStore.clear();
+const engines: GwenEngine[] = [];
+
+afterEach(async () => {
+    while (engines.length > 0) await engines.pop()?.stop();
 });
 
 async function setup() {
     const engine = await createEngine({ maxEntities: 100 });
-    getOrCreateCameraManager(engine);
-    const viewports = getOrCreateViewportManager(engine);
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
+    engines.push(engine);
+    await engine.use(RenderHostPlugin());
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+    await engine.use(CameraCorePlugin());
     await engine.use(Camera3DPlugin());
 
     const camId = engine.createEntity();
@@ -25,7 +28,7 @@ async function setup() {
         x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
         zoom: 1, fov: Math.PI / 3, near: 0.1, far: 1000,
     });
-    cameraViewportMap.set(camId, "main");
+    setCameraViewport(engine, camId, "main");
 
     const log = engine.logger.child("camera3d:test");
     const handle = createCamera3DHandle(camId, engine, log);
