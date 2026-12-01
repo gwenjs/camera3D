@@ -62,7 +62,7 @@ defineSystem('ThirdPersonCamera', () => {
 En dehors d'un contexte de setup de système, utilisez le `Camera3dService` enregistré par le plugin :
 
 ```ts
-const service = engine.inject('renderer:camera3d')
+const service = engine.inject('camera3d')
 const cam = service.getCamera3dHandle({ viewport: 'main' })
 
 if (cam) {
