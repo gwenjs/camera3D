@@ -202,7 +202,7 @@ export interface Camera3dOptions {
 }
 
 /**
- * Service provided by Camera3D plugin under `'renderer:camera3d'`.
+ * Service provided by Camera3D plugin under `'camera3d'`.
  *
  * Provides methods to create and manage 3D cameras at runtime.
  */
@@ -216,9 +216,9 @@ export interface Camera3dService {
   getCamera3dHandle(opts?: Use3DCameraOpts): Camera3DHandle | null;
 }
 
-// Augment the typed service registry so engine.inject('renderer:camera3d') is fully typed.
-declare module "@gwenjs/core" {
+// Augment the typed service registry so engine.inject('camera3d') is fully typed.
+declare module "@gwenjs/schema" {
   interface GwenProvides {
-    "renderer:camera3d": Camera3dService;
+    camera3d: Camera3dService;
   }
 }
