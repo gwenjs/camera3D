@@ -16,7 +16,8 @@ describe("the camera3d module", () => {
         src: "@gwenjs/camera3d",
         export: "Camera3DPlugin",
         name: "@gwenjs/camera3d",
-        requires: { plugins: ["camera-core"] },
+        requires: { plugins: ["camera-core"], services: ["viewportManager"] },
+        provides: ["camera3d"],
         options: { layers: { main: { order: 0 } } },
       },
     ]);
