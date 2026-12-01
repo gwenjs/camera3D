@@ -139,7 +139,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Installs `Camera3DExtensionSystem` and registers the `Camera3dService` under `'camera3d'`.
+Runs the orbit, look-at and path frame on `engine:before-update` and registers the `Camera3dService` under `'camera3d'`.
 
 ---
 

@@ -19,7 +19,7 @@ export default defineConfig({
 })
 ```
 
-This registers `Camera3DPlugin`, `Camera3DExtensionSystem`, and the `use3DCamera` auto-import.
+This registers `Camera3DPlugin` (it runs the orbit, look-at and path frame itself) and the `use3DCamera` auto-import.
 
 ## Creating your first camera
 
