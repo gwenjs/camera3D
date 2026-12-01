@@ -139,16 +139,16 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Installe `Camera3DExtensionSystem`, initialise les gestionnaires de caméra et de viewport, et enregistre le `Camera3dService` sous `'renderer:camera3d'`.
+Installe `Camera3DExtensionSystem` et enregistre le `Camera3dService` sous `'camera3d'`.
 
 ---
 
 ## `Camera3dService`
 
-Enregistré sous `'renderer:camera3d'` par `Camera3DPlugin`. Utilisez ce service en dehors des contextes composables.
+Enregistré sous `'camera3d'` par `Camera3DPlugin`. Utilisez ce service en dehors des contextes composables.
 
 ```ts
-const service = engine.inject('renderer:camera3d')
+const service = engine.inject('camera3d')
 const handle = service.getCamera3dHandle(opts?)
 ```
 
