@@ -4,10 +4,17 @@
     "rootDir": ".",
     "noEmit": true,
     "declaration": false,
-    "declarationMap": false
+    "declarationMap": false,
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "src/**/*",
     "tests/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
   ]
 }
