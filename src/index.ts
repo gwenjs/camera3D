@@ -9,11 +9,11 @@
  * ```
  */
 
-export { use3DCamera } from "./use-3d-camera";
-export { createCamera3DHandle } from "./camera3d-handle";
-export { Camera3DPlugin } from "./plugin";
-export { Camera3DExtensionSystem } from "./camera3d-extension-system";
-export { LookAtTarget, OrbitBehavior } from "./components";
+export { use3DCamera } from "./use-3d-camera.js";
+export { createCamera3DHandle } from "./camera3d-handle.js";
+export { Camera3DPlugin } from "./plugin.js";
+export { Camera3DExtensionSystem } from "./camera3d-extension-system.js";
+export { LookAtTarget, OrbitBehavior } from "./components.js";
 
 export type {
   Use3DCameraOpts,
@@ -21,4 +21,4 @@ export type {
   Box,
   Camera3dOptions,
   Camera3dService,
-} from "./types";
+} from "./types.js";

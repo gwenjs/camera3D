@@ -8,7 +8,7 @@
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { Camera3dOptions } from "./types";
+import type { Camera3dOptions } from "./types.js";
 
 export default defineGwenModule<Camera3dOptions>({
   meta: {
