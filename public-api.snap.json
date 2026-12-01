@@ -1,0 +1,25 @@
+{
+  ".": {
+    "values": [
+      "Camera3DExtensionSystem",
+      "Camera3DPlugin",
+      "LookAtTarget",
+      "OrbitBehavior",
+      "createCamera3DHandle",
+      "use3DCamera"
+    ],
+    "types": [
+      "Box",
+      "Camera3DHandle",
+      "Camera3dOptions",
+      "Camera3dService",
+      "Use3DCameraOpts"
+    ]
+  },
+  "./module": {
+    "values": [
+      "default"
+    ],
+    "types": []
+  }
+}
