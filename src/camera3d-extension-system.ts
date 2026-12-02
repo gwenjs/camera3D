@@ -17,12 +17,13 @@
  *   z = target.z + radius * cos(angle) * cos(elevation)
  */
 
-import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
+import { defineSystem, onBeforeUpdate, useComponentLookup, useQuery } from "@gwenjs/core/system";
+import type { ComponentLookup } from "@gwenjs/core/system";
 import { useEngine } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
 import { Camera, CameraPath, getCameraPath } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
-import { LookAtTarget, OrbitBehavior } from "./components.js";
+import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
   const len = Math.sqrt(x * x + y * y + z * z);
@@ -35,9 +36,14 @@ type CreateQuery = GwenEngine["createQuery"];
 
 /**
  * Builds the three queries (orbit, look-at, path) with `createQuery` and returns the frame that
- * transforms them. `dt` is in seconds.
+ * transforms them. `cameras` resolves the entity reference of a look-at target to its `Camera`
+ * row. `dt` is in seconds.
  */
-function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt: number) => void {
+function createExtensionFrame(
+  engine: GwenEngine,
+  createQuery: CreateQuery,
+  cameras: ComponentLookup<typeof Camera>,
+): (dt: number) => void {
   const orbitQuery = createQuery([Camera, OrbitBehavior]);
   const lookAtQuery = createQuery([Camera, LookAtTarget]);
   const pathQuery = createQuery([Camera, CameraPath]);
@@ -81,35 +87,41 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
     // ── LookAtTarget ─────────────────────────────────────────────────────────
 
     for (const chunk of lookAtQuery) {
-      const lookAt = chunk.get(LookAtTarget);
-      const cam = chunk.get(Camera);
+      let lookAt = chunk.get(LookAtTarget);
+      let cam = chunk.get(Camera);
 
       for (let row = 0; row < chunk.count; row += 1) {
         let tx: number;
         let ty: number;
         let tz: number;
 
-        // TEMPORARY (gwenjs/gwen#233, until gwenjs/gwen#276): `entityId` is a u64 field, so it
-        // has no column. It is read per row; `Types.entity` + `useComponentLookup` replace both reads.
-        const targetId = engine.getComponent(chunk.entityId(row), LookAtTarget)!.entityId;
+        const index = lookAt.entityId.index[row]!;
+        const generation = lookAt.entityId.generation[row]!;
 
-        if (targetId > 0n) {
-          const targetCam = engine.getComponent(targetId as EntityId, Camera);
-          if (!targetCam) continue;
-          if (lookAt.syncRotation[row] === 1) {
-            // first-person: copy rotation directly from target entity
-            cam.rotX[row] = targetCam.rotX;
-            cam.rotY[row] = targetCam.rotY;
-            cam.rotZ[row] = targetCam.rotZ;
-            continue;
-          }
-          tx = targetCam.x;
-          ty = targetCam.y;
-          tz = targetCam.z;
-        } else {
+        if (index === NO_TARGET.index && generation === NO_TARGET.generation) {
           tx = lookAt.fixedX[row]!;
           ty = lookAt.fixedY[row]!;
           tz = lookAt.fixedZ[row]!;
+        } else {
+          const at = cameras.locate(index, generation);
+          // A `locate` that rebuilds the index can grow wasm memory and detach the views taken
+          // before it: take the chunk views again after it, whatever it returned.
+          lookAt = chunk.get(LookAtTarget);
+          cam = chunk.get(Camera);
+          // Destroyed target, recycled slot or no Camera: the rotation stays as it is.
+          if (at < 0) continue;
+          // `columns` is a cursor: read the target pose now, before the next `locate`.
+          const target = cameras.columns;
+          if (lookAt.syncRotation[row] === 1) {
+            // first-person: copy rotation directly from target entity
+            cam.rotX[row] = target.rotX[at]!;
+            cam.rotY[row] = target.rotY[at]!;
+            cam.rotZ[row] = target.rotZ[at]!;
+            continue;
+          }
+          tx = target.x[at]!;
+          ty = target.y[at]!;
+          tz = target.z[at]!;
         }
 
         const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
@@ -169,10 +181,12 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
  * setup engine remove it on `unuse` and on `stop`.
  */
 export function installCamera3DExtension(engine: GwenEngine): void {
+  // Asked in `setup`, before any `await`, while the engine context is set.
+  const cameras = useComponentLookup(Camera);
   // The plugin queries live until `engine:stop` (no public release API).
   engine.hooks.hook(
     "engine:before-update",
-    createExtensionFrame(engine, (components, key) => engine.createQuery(components, key)),
+    createExtensionFrame(engine, (components, key) => engine.createQuery(components, key), cameras),
   );
 }
 
@@ -186,5 +200,6 @@ export function installCamera3DExtension(engine: GwenEngine): void {
  */
 export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
   const engine = useEngine();
-  onBeforeUpdate(createExtensionFrame(engine, useQuery));
+  const cameras = useComponentLookup(Camera);
+  onBeforeUpdate(createExtensionFrame(engine, useQuery, cameras));
 });

@@ -5,6 +5,7 @@
  * Camera3DExtensionSystem + CameraSystem tick.
  */
 
+import { unpackEntityId } from "@gwenjs/core";
 import type { GwenEngine, EntityId } from "@gwenjs/core";
 import type { IGwenLogger } from "@gwenjs/core";
 import {
@@ -21,7 +22,7 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
-import { LookAtTarget, OrbitBehavior } from "./components.js";
+import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 import type { Camera3DHandle, Box } from "./types.js";
 
 /**
@@ -149,7 +150,7 @@ export function createCamera3DHandle(
         const lookAt = opts.lookAt;
         if (typeof lookAt === "bigint") {
           engine.addComponent(id, LookAtTarget, {
-            entityId: lookAt,
+            entityId: unpackEntityId(lookAt),
             fixedX: 0,
             fixedY: 0,
             fixedZ: 0,
@@ -157,7 +158,7 @@ export function createCamera3DHandle(
           });
         } else {
           engine.addComponent(id, LookAtTarget, {
-            entityId: 0n,
+            entityId: NO_TARGET,
             fixedX: (lookAt as Vec3).x,
             fixedY: (lookAt as Vec3).y,
             fixedZ: (lookAt as Vec3).z,
@@ -180,7 +181,7 @@ export function createCamera3DHandle(
         offsetZ: eyeOffset.z,
       });
       engine.addComponent(id, LookAtTarget, {
-        entityId: targetId,
+        entityId: unpackEntityId(targetId),
         fixedX: 0,
         fixedY: 0,
         fixedZ: 0,
@@ -208,7 +209,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, OrbitBehavior);
       if (typeof target === "bigint") {
         engine.addComponent(id, LookAtTarget, {
-          entityId: target,
+          entityId: unpackEntityId(target),
           fixedX: 0,
           fixedY: 0,
           fixedZ: 0,
@@ -216,7 +217,7 @@ export function createCamera3DHandle(
         });
       } else {
         engine.addComponent(id, LookAtTarget, {
-          entityId: 0n,
+          entityId: NO_TARGET,
           fixedX: (target as Vec3).x,
           fixedY: (target as Vec3).y,
           fixedZ: (target as Vec3).z,

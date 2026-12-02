@@ -10,22 +10,30 @@
 import { defineComponent, Types } from "@gwenjs/core";
 
 /**
+ * The NULL reference of a `Types.entity` field: both lanes at `4294967295`. A `LookAtTarget` whose
+ * `entityId` equals it looks at the fixed point instead of an entity. Not part of the public API.
+ */
+export const NO_TARGET = { index: 4294967295, generation: 4294967295 } as const;
+
+/**
  * Orient a camera to face a target entity or a fixed world point.
  *
- * - When `entityId > 0n`: look at the entity's Camera position each frame.
- * - When `entityId === 0n`: look at the fixed point `(fixedX, fixedY, fixedZ)`.
+ * - When `entityId` is an entity reference (`{ index, generation }`): look at the entity's Camera
+ *   position each frame. Entity 0 (index 0, generation 0) is a valid target.
+ * - When `entityId` is the NULL reference (both lanes `4294967295`): look at the fixed point
+ *   `(fixedX, fixedY, fixedZ)`.
  * - When `syncRotation === 1`: copy the target entity's rotation exactly (first-person mode).
  */
 export const LookAtTarget = defineComponent({
   name: "LookAtTarget",
   schema: {
-    /** Entity ID to track (0n for fixed point). */
-    entityId: Types.u64,
-    /** Fixed X coordinate when entityId is 0n. */
+    /** Entity reference to track (the NULL reference for a fixed point). */
+    entityId: Types.entity,
+    /** Fixed X coordinate when entityId is the NULL reference. */
     fixedX: Types.f32,
-    /** Fixed Y coordinate when entityId is 0n. */
+    /** Fixed Y coordinate when entityId is the NULL reference. */
     fixedY: Types.f32,
-    /** Fixed Z coordinate when entityId is 0n. */
+    /** Fixed Z coordinate when entityId is the NULL reference. */
     fixedZ: Types.f32,
     /** 1 to copy target rotation (first-person mode), 0 for look-at only. */
     syncRotation: Types.u32,

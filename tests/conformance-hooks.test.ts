@@ -10,7 +10,7 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
-import { GwenPluginDependencyError } from "@gwenjs/core";
+import { GwenPluginDependencyError, unpackEntityId } from "@gwenjs/core";
 import type { EntityId, GwenEngine } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
@@ -23,6 +23,7 @@ import {
   createCamera3DHandle,
   use3DCamera,
 } from "../src/index.js";
+import { NO_TARGET } from "../src/components.js";
 
 const engines: GwenEngine[] = [];
 
@@ -123,9 +124,10 @@ function angleOf(engine: GwenEngine, id: EntityId): number | undefined {
   return engine.getComponent(id, OrbitBehavior)?.angle;
 }
 
-function addLookAt(engine: GwenEngine, camera: EntityId, entityId: bigint, fixedZ = 0): void {
+/** A look-at toward `target`, or toward the fixed point `(0, 0, fixedZ)` when `target` is omitted. */
+function addLookAt(engine: GwenEngine, camera: EntityId, target?: EntityId, fixedZ = 0): void {
   engine.addComponent(camera, LookAtTarget, {
-    entityId,
+    entityId: target === undefined ? NO_TARGET : unpackEntityId(target),
     fixedX: 0,
     fixedY: 0,
     fixedZ,
@@ -207,7 +209,7 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
     const engine = await makeEngine();
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const camera = addCamera(engine);
-    addLookAt(engine, camera, 0n, -10);
+    addLookAt(engine, camera, undefined, -10);
 
     await engine.advance(1 / 60);
 
@@ -254,7 +256,7 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
       rotZ: 0.75,
     });
     engine.addComponent(camera, LookAtTarget, {
-      entityId: target,
+      entityId: unpackEntityId(target),
       fixedX: 0,
       fixedY: 0,
       fixedZ: 0,
@@ -286,7 +288,10 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const orbit = addOrbit(engine, Math.PI);
     const lookAt = addCamera(engine);
-    addLookAt(engine, lookAt, 0n, -10);
+    addLookAt(engine, lookAt, undefined, -10);
+    const target = addCamera(engine, { x: 10, y: 0, z: 0 });
+    const follower = addCamera(engine);
+    addLookAt(engine, follower, target);
     const path = addCamera(engine);
     addPath(engine, path, FOV_PATH);
 
@@ -295,6 +300,7 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     await engine.advance(1 / 60);
 
     expect(angleOf(engine, orbit)).toBeCloseTo((3 * Math.PI) / 60, 6);
+    expect(engine.getComponent(follower, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
     expect(events.filter((event) => event.code === "CORE:QUERY_PER_ENTITY_PATH")).toEqual([]);
   });
 
