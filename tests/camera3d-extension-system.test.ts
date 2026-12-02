@@ -4,7 +4,7 @@ import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, CameraPath, setCameraPath, setCameraViewport } from "@gwenjs/camera-core";
-import { LookAtTarget, OrbitBehavior } from "../src/components.js";
+import { LookAtTarget, NO_TARGET, OrbitBehavior } from "../src/components.js";
 import { Camera3DPlugin } from "../src/plugin.js";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
 
@@ -88,7 +88,7 @@ describe("Camera3DExtensionSystem — look-at (fixed point)", () => {
             zoom: 1, fov: Math.PI / 3, near: 0.1, far: 1000,
         });
         engine.addComponent(camId, LookAtTarget, {
-            entityId: 0n,
+            entityId: NO_TARGET,
             fixedX: 0, fixedY: 0, fixedZ: 0,
             syncRotation: 0,
         });
