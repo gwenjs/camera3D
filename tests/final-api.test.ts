@@ -40,4 +40,13 @@ describe("camera3d imports", () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it("the look-at loop reads its target through useComponentLookup and keeps no TEMPORARY note for #233", () => {
+    const text = readFileSync(join(ROOT, "src/camera3d-extension-system.ts"), "utf8");
+
+    expect(text).not.toContain("TEMPORARY");
+    expect(text).not.toContain("getComponent(chunk.entityId");
+    // One lookup for the plugin install and one for the system factory.
+    expect(text.match(/useComponentLookup\(Camera\)/g)?.length).toBe(2);
+  });
 });
