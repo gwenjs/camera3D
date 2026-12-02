@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.number) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -27,8 +29,14 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      # The docs need VitePress only. The @gwenjs/* pins of main exist on no registry before the
+      # framework is published, so drop them: the third-party versions still come from the lockfile.
+      - name: Install the docs tooling
+        run: |
+          jq 'def strip: with_entries(select(.key | startswith("@gwenjs/") | not));
+              reduce ("dependencies","devDependencies","peerDependencies","peerDependenciesMeta") as $k (.; if has($k) then .[$k] |= strip else . end)' package.json > "$RUNNER_TEMP/package.json"
+          mv "$RUNNER_TEMP/package.json" package.json
+          pnpm install --no-frozen-lockfile --ignore-scripts
       - name: Build docs
         run: pnpm docs:build
       - name: Setup Pages
@@ -39,6 +47,7 @@ jobs:
           path: docs/.vitepress/dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
