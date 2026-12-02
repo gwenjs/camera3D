@@ -50,7 +50,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
       engine.addComponent(id, FollowTarget, {
-        entityId: targetId,
+        entityId: unpackEntityId(targetId),
         lerp: opts?.lerp ?? 0.1,
         offsetX: opts?.offset?.x ?? 0,
         offsetY: opts?.offset?.y ?? 0,
@@ -140,7 +140,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, OrbitBehavior);
       const offset = opts?.offset ?? { x: 0, y: 3, z: -6 };
       engine.addComponent(id, FollowTarget, {
-        entityId: targetId,
+        entityId: unpackEntityId(targetId),
         lerp: opts?.lerp ?? 0.08,
         offsetX: offset.x,
         offsetY: offset.y,
@@ -174,7 +174,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, OrbitBehavior);
       const eyeOffset = opts?.eyeOffset ?? { x: 0, y: 1.7, z: 0 };
       engine.addComponent(id, FollowTarget, {
-        entityId: targetId,
+        entityId: unpackEntityId(targetId),
         lerp: 1, // instant
         offsetX: eyeOffset.x,
         offsetY: eyeOffset.y,
