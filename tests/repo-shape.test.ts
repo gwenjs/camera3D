@@ -27,4 +27,25 @@ describe("repository shape", () => {
     );
     expect(ci).not.toMatch(/stack-tarballs|registry\.mjs/);
   });
+
+  it("builds the docs without the @gwenjs stack pins", () => {
+    const docs = readText(".github/workflows/deploy-docs.yml");
+
+    expect(docs).not.toMatch(/--frozen-lockfile/);
+    // One ordered match: the live jq line (a "#" comment does not match), all four sections,
+    // the move over package.json, the install, then the build.
+    expect(docs).toMatch(
+      /^\s+jq 'def strip: with_entries\(select\(\.key \| startswith\("@gwenjs\/"\) \| not\)\);[\s\S]*"dependencies","devDependencies","peerDependencies","peerDependenciesMeta"[\s\S]*\n\s+mv "\$RUNNER_TEMP\/package\.json" package\.json\n\s+pnpm install --no-frozen-lockfile --ignore-scripts\n[\s\S]*pnpm docs:build/m,
+    );
+  });
+
+  it("builds the docs on pull requests and deploys only from main", () => {
+    const docs = readText(".github/workflows/deploy-docs.yml");
+
+    expect(docs).toMatch(/pull_request:\s+branches: \[main\]/);
+    expect(docs).toMatch(/deploy:\n\s+if: github\.event_name != 'pull_request'/);
+    expect(docs).toMatch(
+      /group: \$\{\{ github\.event_name == 'pull_request' && format\('pages-pr-\{0\}', github\.event\.number\) \|\| 'pages' \}\}/,
+    );
+  });
 });
