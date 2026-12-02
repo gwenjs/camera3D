@@ -1,12 +1,16 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
+import { unpackEntityId } from "@gwenjs/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, CameraShake, setCameraViewport } from "@gwenjs/camera-core";
 import { CameraViewportNotFoundError, CameraEmptyPathError } from "@gwenjs/camera-core";
 import { LookAtTarget, OrbitBehavior } from "../src/components.js";
 import { createCamera3DHandle } from "../src/camera3d-handle.js";
 import { Camera3DPlugin } from "../src/plugin.js";
+
+/** The NULL reference of a `Types.entity` field: both lanes at 4294967295. */
+const NULL_ENTITY = { index: 4294967295, generation: 4294967295 };
 
 const engines: GwenEngine[] = [];
 
@@ -57,14 +61,14 @@ describe("createCamera3DHandle", () => {
         expect(engine.getComponent(camId, OrbitBehavior)?.targetX).toBeCloseTo(5);
     });
 
-    it("lookAt(Vec3) adds LookAtTarget with entityId=0n and fixed position", async () => {
+    it("lookAt(Vec3) adds LookAtTarget with the NULL entity reference and fixed position", async () => {
         const { engine, camId, handle } = await setup();
         handle.lookAt({ x: 10, y: 0, z: 0 });
-        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toBe(0n);
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(NULL_ENTITY);
         expect(engine.getComponent(camId, LookAtTarget)?.fixedX).toBeCloseTo(10);
     });
 
-    it("lookAt(entityId) adds LookAtTarget with entityId set", async () => {
+    it("lookAt(Vec3) after lookAt(entityId) resets the target to the NULL reference", async () => {
         const { engine, camId, handle } = await setup();
         const targetId = engine.createEntity();
         engine.addComponent(targetId, Camera, {
@@ -73,7 +77,20 @@ describe("createCamera3DHandle", () => {
             zoom: 1, fov: 1, near: 0.1, far: 1000,
         });
         handle.lookAt(targetId);
-        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toBe(targetId);
+        handle.lookAt({ x: 10, y: 0, z: 0 });
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(NULL_ENTITY);
+    });
+
+    it("lookAt(entityId) adds LookAtTarget with the entity reference of the target", async () => {
+        const { engine, camId, handle } = await setup();
+        const targetId = engine.createEntity();
+        engine.addComponent(targetId, Camera, {
+            active: 1, priority: 0, projectionType: 1,
+            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
+            zoom: 1, fov: 1, near: 0.1, far: 1000,
+        });
+        handle.lookAt(targetId);
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
     });
 
     it("firstPerson() adds LookAtTarget with syncRotation=1", async () => {
@@ -85,6 +102,19 @@ describe("createCamera3DHandle", () => {
             zoom: 1, fov: 1, near: 0.1, far: 1000,
         });
         handle.firstPerson(targetId);
+        expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(1);
+    });
+
+    it("firstPerson() stores the target as an entity reference with syncRotation=1", async () => {
+        const { engine, camId, handle } = await setup();
+        const targetId = engine.createEntity();
+        engine.addComponent(targetId, Camera, {
+            active: 1, priority: 0, projectionType: 1,
+            x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
+            zoom: 1, fov: 1, near: 0.1, far: 1000,
+        });
+        handle.firstPerson(targetId);
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
         expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(1);
     });
 
@@ -160,7 +190,7 @@ describe("createCamera3DHandle", () => {
         expect(shake?.trauma).toBeCloseTo(1);
     });
 
-    it("followThirdPerson() with lookAt as EntityId adds LookAtTarget with entityId set", async () => {
+    it("followThirdPerson() with lookAt as EntityId adds LookAtTarget with the entity reference", async () => {
         const { engine, camId, handle } = await setup();
         const targetId = engine.createEntity();
         engine.addComponent(targetId, Camera, {
@@ -169,7 +199,22 @@ describe("createCamera3DHandle", () => {
             zoom: 1, fov: 1, near: 0.1, far: 1000,
         });
         handle.followThirdPerson(targetId, { lookAt: targetId });
-        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toBe(targetId);
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
         expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(0);
+    });
+
+    it("followThirdPerson() with a Vec3 lookAt stores the NULL reference", async () => {
+        const { engine, camId, handle } = await setup();
+        const targetId = engine.createEntity();
+        engine.addComponent(targetId, Camera, {
+            active: 1, priority: 0, projectionType: 1,
+            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
+            zoom: 1, fov: 1, near: 0.1, far: 1000,
+        });
+        // An entity target first, so the Vec3 branch has a target to reset.
+        handle.lookAt(targetId);
+        handle.followThirdPerson(targetId, { lookAt: { x: 3, y: 0, z: 0 } });
+        expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(NULL_ENTITY);
+        expect(engine.getComponent(camId, LookAtTarget)?.fixedX).toBeCloseTo(3);
     });
 });
