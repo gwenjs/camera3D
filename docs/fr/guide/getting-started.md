@@ -12,7 +12,7 @@ Enregistrez le module dans `gwen.config.ts` :
 
 ```ts
 // gwen.config.ts
-import { defineConfig } from '@gwenjs/core'
+import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
   modules: ['@gwenjs/camera3d'],
@@ -23,7 +23,9 @@ Cela enregistre `Camera3DPlugin` (il exécute lui-même la frame d'orbite, de vi
 
 ## Créer votre première caméra
 
-Appelez `use3DCamera()` dans une fonction de setup `defineSystem`, `defineActor` ou `defineScene`. L'entité caméra est créée immédiatement et détruite automatiquement quand le contexte est démonté.
+Appelez `use3DCamera()` dans une fonction de setup `defineSystem`, `defineActor` ou `defineScene`. L'entité caméra est créée immédiatement et détruite automatiquement quand le contexte est démonté. `use3DCamera` est la forme normale dans un jeu ; `useCamera` de `@gwenjs/camera-core` est la brique pour écrire un plugin de caméra personnalisé.
+
+Les viewports déclarés dans `gwen.config.ts`, ou `main` par défaut quand aucun n'est déclaré, existent dès que l'hôte de rendu est installé : tous les `setup` de plugin et toutes les factories de scène, de système ou d'acteur peuvent donc les lire. `viewport:add` est émis à l'installation, et `set()` sur un id déjà enregistré redimensionne le viewport.
 
 ```ts
 import { use3DCamera } from '@gwenjs/camera3d'

@@ -20,11 +20,13 @@ export default defineConfig({
 });
 ```
 
-Then ask for a camera in a system, an actor or a scene:
+Then ask for a camera in a system, an actor or a scene. `use3DCamera` is the normal form in a game; `useCamera` from `@gwenjs/camera-core` is the building block for writing a custom camera plugin.
 
 ```ts
 const camera = use3DCamera({ viewport: "main", position: { x: 0, y: 2, z: 10 } });
 ```
+
+Viewports declared in `gwen.config.ts`, or the default `main` when none is declared, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. `viewport:add` is emitted at install, and `set()` on an already registered id is a resize.
 
 ## Public API
 

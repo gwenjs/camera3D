@@ -25,5 +25,5 @@ features:
   - title: Screen Shake
     details: Ajoutez du shake basé sur un trauma avec décroissance et angle maximum configurables, cumulable sur plusieurs appels.
   - title: Perspective & Orthographique
-    details: Changez le type de projection, le FOV, le zoom et les plans near/far à tout moment via le Camera3DHandle.
+    details: Réglez le FOV et le zoom orthographique à tout moment via le Camera3DHandle ; choisissez le type de projection et les plans near/far dans les options de `use3DCamera`.
 ---
