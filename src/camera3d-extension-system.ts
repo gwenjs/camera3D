@@ -6,10 +6,13 @@
  * `engine.hooks` for the plugin, so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem
  * runs in `onAfterUpdate`.
  *
+ * Rotation convention (the one `writeCameraViews` reads): rotation (0, 0, 0) looks toward -Z, the
+ * Euler order is YXZ, and a positive rotX pitches the view up.
+ *
  * Look-at math:
  *   direction = normalize(target - camera_position)
- *   rotY = atan2(direction.x, direction.z)
- *   rotX = -asin(direction.y)
+ *   rotY = atan2(-direction.x, -direction.z)
+ *   rotX = asin(direction.y)
  *
  * Orbit math (spherical coordinates):
  *   x = target.x + radius * sin(angle) * cos(elevation)
@@ -27,7 +30,7 @@ import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
   const len = Math.sqrt(x * x + y * y + z * z);
-  if (len === 0) return [0, 0, 1];
+  if (len === 0) return [0, 0, -1];
   return [x / len, y / len, z / len];
 }
 
@@ -79,8 +82,8 @@ function createExtensionFrame(
         cam.x[row] = x;
         cam.y[row] = y;
         cam.z[row] = z;
-        cam.rotX[row] = -Math.asin(ny);
-        cam.rotY[row] = Math.atan2(nx, nz);
+        cam.rotX[row] = Math.asin(ny);
+        cam.rotY[row] = Math.atan2(-nx, -nz);
       }
     }
 
@@ -125,8 +128,8 @@ function createExtensionFrame(
         }
 
         const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
-        cam.rotY[row] = Math.atan2(nx, nz);
-        cam.rotX[row] = -Math.asin(ny);
+        cam.rotY[row] = Math.atan2(-nx, -nz);
+        cam.rotX[row] = Math.asin(ny);
       }
     }
 
@@ -168,8 +171,8 @@ function createExtensionFrame(
           }
 
           const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
-          cam.rotY[row] = Math.atan2(nx, nz);
-          cam.rotX[row] = -Math.asin(ny);
+          cam.rotY[row] = Math.atan2(-nx, -nz);
+          cam.rotX[row] = Math.asin(ny);
         }
       }
     }

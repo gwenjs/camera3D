@@ -91,7 +91,7 @@ function rotYOf(engine: GwenEngine, id: EntityId): number | undefined {
   return engine.getComponent(id, Camera)?.rotY;
 }
 
-/** A target at (10, 0, 0) seen from a camera at the origin: `rotY` is pi / 2. */
+/** A target at (10, 0, 0) seen from a camera at the origin: `rotY` is -pi / 2. */
 const TARGET_AT = { x: 10, y: 0, z: 0 };
 
 describe("look-at an entity reference: entity 0", () => {
@@ -104,7 +104,7 @@ describe("look-at an entity reference: entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("look-at the first entity ever created (index 0, generation 0) turns the camera toward it, through Camera3DPlugin", async () => {
@@ -116,7 +116,7 @@ describe("look-at an entity reference: entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 });
 
@@ -134,7 +134,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("look-at a target created in a recycled slot (generation 1) turns the camera toward it", async () => {
@@ -148,7 +148,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("a look-at target whose slot was recycled is not followed", async () => {
@@ -158,7 +158,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
     const camera = addCamera(engine);
     handleOf(engine, camera).lookAt(target);
     await engine.advance(1 / 60);
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
     engine.destroyEntity(target);
     const reused = addCamera(engine, { x: 0, y: 0, z: -10 });
     expect(unpackEntityId(reused).index).toBe(unpackEntityId(target).index);
@@ -166,7 +166,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("100 look-at cameras all turn toward one target in the same frame", async () => {
@@ -181,7 +181,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    const off = cameras.filter((id) => Math.abs((rotYOf(engine, id) ?? 0) - Math.PI / 2) > 1e-6);
+    const off = cameras.filter((id) => Math.abs((rotYOf(engine, id) ?? 0) + Math.PI / 2) > 1e-6);
     expect(off).toEqual([]);
   });
 
@@ -191,7 +191,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
     addCamera(engineA);
     addCamera(engineB);
     const ta = addCamera(engineA, TARGET_AT);
-    const tb = addCamera(engineB, { x: 0, y: 0, z: -10 });
+    const tb = addCamera(engineB, { x: -10, y: 0, z: 0 });
     expect(ta).toBe(tb);
     const a = addCamera(engineA);
     const b = addCamera(engineB);
@@ -201,8 +201,8 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
     await engineA.advance(1 / 60);
     await engineB.advance(1 / 60);
 
-    expect(rotYOf(engineA, a)).toBeCloseTo(Math.PI / 2, 6);
-    expect(rotYOf(engineB, b)).toBeCloseTo(Math.PI, 6);
+    expect(rotYOf(engineA, a)).toBeCloseTo(-Math.PI / 2, 6);
+    expect(rotYOf(engineB, b)).toBeCloseTo(Math.PI / 2, 6);
   });
 
   it("a look-at target without a Camera leaves the rotation unchanged and emits no event", async () => {
@@ -238,7 +238,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
 
     await engine.advance(1 / 60);
 
-    expect(rotYOf(engine, camera)).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotYOf(engine, camera)).toBeCloseTo(-Math.PI / 2, 6);
   });
 });
 
@@ -249,7 +249,7 @@ describe("look-at an entity reference: two plugin engines", () => {
     addCamera(engineA);
     addCamera(engineB);
     const ta = addCamera(engineA, TARGET_AT);
-    const tb = addCamera(engineB, { x: 0, y: 0, z: -10 });
+    const tb = addCamera(engineB, { x: -10, y: 0, z: 0 });
     expect(ta).toBe(tb);
     const a = addCamera(engineA);
     const b = addCamera(engineB);
@@ -259,7 +259,7 @@ describe("look-at an entity reference: two plugin engines", () => {
     await engineA.advance(1 / 60);
     await engineB.advance(1 / 60);
 
-    expect(rotYOf(engineA, a)).toBeCloseTo(Math.PI / 2, 6);
-    expect(rotYOf(engineB, b)).toBeCloseTo(Math.PI, 6);
+    expect(rotYOf(engineA, a)).toBeCloseTo(-Math.PI / 2, 6);
+    expect(rotYOf(engineB, b)).toBeCloseTo(Math.PI / 2, 6);
   });
 });

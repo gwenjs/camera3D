@@ -44,7 +44,7 @@ async function makeEngine(): Promise<GwenEngine> {
 
 type Vec3 = [number, number, number];
 
-function addCamera(engine: GwenEngine, position: Vec3): EntityId {
+function addCamera(engine: GwenEngine, position: Vec3, rotation: Vec3 = [0, 0, 0]): EntityId {
   const id = engine.createEntity();
   engine.addComponent(id, Camera, {
     active: 1,
@@ -53,9 +53,9 @@ function addCamera(engine: GwenEngine, position: Vec3): EntityId {
     x: position[0],
     y: position[1],
     z: position[2],
-    rotX: 0,
-    rotY: 0,
-    rotZ: 0,
+    rotX: rotation[0],
+    rotY: rotation[1],
+    rotZ: rotation[2],
     zoom: 1,
     fov: Math.PI / 3,
     near: 0.1,
@@ -156,5 +156,21 @@ describe("a camera faces its target in the rendered view", () => {
     expect(facing(renderedForward(engine), positionOf(engine, camera), target)).toBeGreaterThan(
       0.99,
     );
+  });
+});
+
+describe("a camera on its own look-at target", () => {
+  it("look-at camera on its own target zeroes rotX and rotY and leaves rotZ", async () => {
+    const engine = await makeEngine();
+    const camera = addCamera(engine, [3, 4, 5], [0.1, 0.2, 0.3]);
+    addFixedLookAt(engine, camera, [3, 4, 5]);
+
+    await engine.advance(1 / 60);
+
+    // The look-at writes rotX and rotY (zero on its own target) and leaves rotZ alone.
+    const { rotX, rotY, rotZ } = engine.getComponent(camera, Camera)!;
+    expect(rotX).toBeCloseTo(0, 6);
+    expect(rotY).toBeCloseTo(0, 6);
+    expect(rotZ).toBeCloseTo(0.3, 6);
   });
 });

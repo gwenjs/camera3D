@@ -79,3 +79,11 @@ if (cam) {
 ```
 
 `getCamera3dHandle()` retourne `null` si le viewport n'est pas enregistré.
+
+## Orientation de la caméra
+
+Une caméra à la rotation `(0, 0, 0)` regarde vers -Z. La rotation est un ensemble d'angles d'Euler dans l'ordre YXZ (lacet `rotY`, puis tangage `rotX`, puis roulis `rotZ`), et un `rotX` positif incline la vue vers le haut.
+
+`lookAt`, `orbit` et le `lookAt` d'un point de passage de chemin règlent `rotY` et `rotX` pour que la caméra regarde sa cible. Avec `d` le vecteur unitaire de la caméra vers sa cible, `rotY = atan2(-d.x, -d.z)` et `rotX = asin(d.y)`. Une caméra exactement sur sa cible reçoit `rotX` et `rotY` à 0.
+
+C'est la convention des maths GWEN : `vec3Forward()` vaut `(0, 0, -1)` et `quatFromEuler` utilise l'ordre YXZ (voir `docs/api/math.md` dans gwenjs/gwen).
