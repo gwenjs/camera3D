@@ -79,3 +79,11 @@ if (cam) {
 ```
 
 `getCamera3dHandle()` returns `null` if the viewport is not registered.
+
+## Camera orientation
+
+A camera at rotation `(0, 0, 0)` looks toward -Z. Rotation is a set of Euler angles in YXZ order (yaw `rotY`, then pitch `rotX`, then roll `rotZ`), and a positive `rotX` pitches the view up.
+
+`lookAt`, `orbit` and a path waypoint `lookAt` set `rotY` and `rotX` so the camera faces its target. With `d` the unit vector from the camera to its target, `rotY = atan2(-d.x, -d.z)` and `rotX = asin(d.y)`. A camera exactly on its target gets `rotX` and `rotY` at 0.
+
+This is the GWEN math convention: `vec3Forward()` is `(0, 0, -1)` and `quatFromEuler` uses the YXZ order (see `docs/api/math.md` in gwenjs/gwen).

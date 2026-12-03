@@ -123,13 +123,18 @@ function angleOf(engine: GwenEngine, id: EntityId): number | undefined {
   return engine.getComponent(id, OrbitBehavior)?.angle;
 }
 
-/** A look-at toward `target`, or toward the fixed point `(0, 0, fixedZ)` when `target` is omitted. */
-function addLookAt(engine: GwenEngine, camera: EntityId, target?: EntityId, fixedZ = 0): void {
+/** A look-at toward `target`, or toward the fixed point `fixed` when `target` is omitted. */
+function addLookAt(
+  engine: GwenEngine,
+  camera: EntityId,
+  target?: EntityId,
+  fixed = { x: 0, y: 0, z: 0 },
+): void {
   engine.addComponent(camera, LookAtTarget, {
     entityId: target === undefined ? NO_TARGET : unpackEntityId(target),
-    fixedX: 0,
-    fixedY: 0,
-    fixedZ,
+    fixedX: fixed.x,
+    fixedY: fixed.y,
+    fixedZ: fixed.z,
     syncRotation: 0,
   });
 }
@@ -204,15 +209,17 @@ describe("Camera3DExtensionSystem on the hook-only core: orbit", () => {
 });
 
 describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () => {
-  it("look-at a fixed point behind the camera sets rotY to pi", async () => {
+  it("look-at a fixed point to the left of and above the camera turns it to rotY pi / 2 and rotX pi / 4", async () => {
     const engine = await makeEngine();
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const camera = addCamera(engine);
-    addLookAt(engine, camera, undefined, -10);
+    addLookAt(engine, camera, undefined, { x: -10, y: 10, z: 0 });
 
     await engine.advance(1 / 60);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI, 6);
+    const { rotX, rotY } = engine.getComponent(camera, Camera)!;
+    expect(rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotX).toBeCloseTo(Math.PI / 4, 6);
   });
 
   it("look-at an entity uses the Camera position of its target", async () => {
@@ -224,7 +231,7 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
 
     await engine.advance(1 / 60);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("a destroyed look-at target leaves the rotation unchanged and emits no event", async () => {
@@ -239,7 +246,7 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
 
     await engine.advance(1 / 60);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(-Math.PI / 2, 6);
     expect(failures(events)).toEqual([]);
   });
 
@@ -287,7 +294,7 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const orbit = addOrbit(engine, Math.PI);
     const lookAt = addCamera(engine);
-    addLookAt(engine, lookAt, undefined, -10);
+    addLookAt(engine, lookAt, undefined, { x: 0, y: 0, z: -10 });
     const target = addCamera(engine, { x: 10, y: 0, z: 0 });
     const follower = addCamera(engine);
     addLookAt(engine, follower, target);
@@ -299,7 +306,7 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     await engine.advance(1 / 60);
 
     expect(angleOf(engine, orbit)).toBeCloseTo((3 * Math.PI) / 60, 6);
-    expect(engine.getComponent(follower, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(engine.getComponent(follower, Camera)?.rotY).toBeCloseTo(-Math.PI / 2, 6);
     expect(events.filter((event) => event.code === "CORE:QUERY_PER_ENTITY_PATH")).toEqual([]);
   });
 

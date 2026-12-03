@@ -79,7 +79,7 @@ function rotationOf(engine: GwenEngine, id: EntityId): [number?, number?, number
   return [camera?.rotX, camera?.rotY, camera?.rotZ];
 }
 
-/** A look-at on `entityId` whose fixed point `(0, 0, -10)` is behind a camera at the origin. */
+/** A look-at on `entityId` whose fixed point `(10, 0, 0)` is to the right of a camera at the origin. */
 function addLookAt(
   engine: GwenEngine,
   camera: EntityId,
@@ -87,16 +87,16 @@ function addLookAt(
 ): void {
   engine.addComponent(camera, LookAtTarget, {
     entityId,
-    fixedX: 0,
+    fixedX: 10,
     fixedY: 0,
-    fixedZ: -10,
+    fixedZ: 0,
     syncRotation: 0,
   });
 }
 
 describe("look-at a half-NULL entity reference", () => {
   // A half-NULL reference is an entity reference: no entity is there, so `locate` gives -1 and the
-  // rotation stays. Read as the fixed point, the camera would turn to rotY pi.
+  // rotation stays. Read as the fixed point, the camera would turn to rotY -pi / 2.
   it("a reference with the NULL index lane only is not the fixed point", async () => {
     const engine = await makeSystemEngine();
     addCamera(engine);
