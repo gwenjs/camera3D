@@ -16,7 +16,6 @@ async function makeEngine() {
   const engine = await createEngine({ maxEntities: 100 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
   return engine;

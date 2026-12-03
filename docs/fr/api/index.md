@@ -2,7 +2,7 @@
 
 ## `use3DCamera(opts?)`
 
-Crée une entité caméra 3D liée à un viewport. L'entité est détruite automatiquement quand le contexte englobant (système, acteur, scène) est démonté.
+Crée une entité caméra 3D liée à un viewport. L'entité est détruite automatiquement quand le contexte englobant (système, acteur, scène) est démonté. `use3DCamera` est la forme normale dans un jeu ; `useCamera` de `@gwenjs/camera-core` est la brique pour écrire un plugin de caméra personnalisé.
 
 ```ts
 import { use3DCamera } from '@gwenjs/camera3d'
@@ -23,7 +23,7 @@ const cam = use3DCamera({
 
 **Retourne :** `Camera3DHandle`
 
-**Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré.
+**Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré. Les viewports déclarés dans `gwen.config.ts`, ou `main` par défaut quand aucun n'est déclaré, existent dès que l'hôte de rendu est installé : tous les `setup` de plugin et toutes les factories de scène, de système ou d'acteur peuvent donc les lire. `viewport:add` est émis à l'installation, et `set()` sur un id déjà enregistré redimensionne le viewport.
 
 ---
 
