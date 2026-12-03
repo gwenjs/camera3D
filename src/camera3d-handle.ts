@@ -193,6 +193,8 @@ export function createCamera3DHandle(
       engine.removeComponent(id, FollowTarget);
       engine.removeComponent(id, LookAtTarget);
       clearCameraPath(engine, id);
+      // Read before the component is rewritten: an omitted angle keeps the current one.
+      const previousOrbit = engine.getComponent(id, OrbitBehavior);
       engine.addComponent(id, OrbitBehavior, {
         targetX: opts.target.x,
         targetY: opts.target.y,
@@ -201,8 +203,22 @@ export function createCamera3DHandle(
         speed: opts.speed,
         elevation: opts.elevation,
         autoRotate: opts.autoRotate ? 1 : 0,
-        angle: 0,
+        angle: opts.angle ?? previousOrbit?.angle ?? 0,
       });
+    },
+
+    getOrbitAngle() {
+      const orbit = engine.getComponent(id, OrbitBehavior);
+      return orbit?.angle;
+    },
+
+    setOrbitAngle(angle) {
+      const orbit = engine.getComponent(id, OrbitBehavior);
+      if (!orbit) {
+        log.warn("setOrbitAngle() ignored: the camera does not orbit, call orbit() first");
+        return;
+      }
+      engine.addComponent(id, OrbitBehavior, { ...orbit, angle });
     },
 
     lookAt(target) {

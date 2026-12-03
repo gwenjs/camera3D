@@ -112,6 +112,19 @@ Orbite autour d'un point fixe en espace monde.
 | `opts.speed` | `number` | Vitesse de rotation (radians/seconde) |
 | `opts.elevation` | `number` | Angle vertical (0 = équateur, π/2 = sommet) |
 | `opts.autoRotate` | `boolean` | Rotation continue (défaut : `false`) |
+| `opts.angle` | `number` | Angle de départ en radians. `0` est le côté +Z de la cible, `π/2` le côté +X. Omis : une caméra déjà en orbite garde son angle courant, toute autre caméra démarre à `0`. Un `0` explicite est respecté |
+
+Un nouvel appel à `orbit()` sans `angle` garde l'angle atteint par la caméra, il ne le remet pas à `0`.
+
+#### `getOrbitAngle()`
+
+Retourne l'angle d'orbite courant en radians, ou `undefined` tant que la caméra n'est pas en orbite (aucun appel à `orbit()`, ou un `follow()`, `setPosition()`, ... ultérieur a retiré l'orbite).
+
+#### `setOrbitAngle(a)`
+
+Définit l'angle d'orbite en radians. La caméra bouge à la prochaine avance. Toutes les autres options d'orbite sont conservées, `autoRotate` compris.
+
+L'angle n'est pas normalisé : un angle négatif, ou supérieur à `2π`, est conservé (la position est périodique). Il est stocké en f32, donc il est relu arrondi. Sur une caméra qui n'est pas en orbite, `setOrbitAngle()` journalise un avertissement et ne change rien.
 
 #### `lookAt(target)`
 
