@@ -24,7 +24,6 @@ async function makeEngine(maxEntities = 100): Promise<GwenEngine> {
 async function makePluginEngine(): Promise<GwenEngine> {
   const engine = await makeEngine();
   await engine.use(RenderHostPlugin());
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   await engine.use(CameraCorePlugin());
   expect(await rejection(engine.use(Camera3DPlugin()))).toBeUndefined();
   return engine;
