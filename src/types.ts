@@ -144,6 +144,10 @@ export interface Camera3DHandle {
    * @param opts.speed      - Rotation speed in radians/second.
    * @param opts.elevation  - Vertical angle in radians (0 = equator, Math.PI/2 = top).
    * @param opts.autoRotate - Continuously rotate. @default false
+   * @param opts.angle      - Starting angle in radians. Angle 0 is on the +Z side of the target and
+   *   `Math.PI / 2` on the +X side. Omitted: an already orbiting camera keeps its current angle,
+   *   any other camera starts at 0. An explicit 0 is honoured. The angle is not normalised (stored as an f32,
+   *   so it reads back rounded).
    */
   orbit(opts: {
     target: Vec3;
@@ -151,7 +155,27 @@ export interface Camera3DHandle {
     speed: number;
     elevation: number;
     autoRotate?: boolean;
+    angle?: number;
   }): void;
+
+  /**
+   * Read the current orbit angle.
+   *
+   * @returns The angle in radians, or `undefined` when the camera does not orbit.
+   */
+  getOrbitAngle(): number | undefined;
+
+  /**
+   * Set the orbit angle, for instance to follow a mouse drag. The position follows on the next
+   * advance. Every other orbit field is kept, `autoRotate` included.
+   *
+   * The angle is not normalised: a negative value or one above `2 * Math.PI` is kept (the
+   * position is periodic). It is stored as an f32, so it reads back rounded.
+   * On a camera that does not orbit, logs a warning and changes nothing.
+   *
+   * @param angle - New angle in radians.
+   */
+  setOrbitAngle(angle: number): void;
 
   /**
    * Look at an entity or world position each frame.

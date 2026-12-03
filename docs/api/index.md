@@ -112,6 +112,19 @@ Orbit a fixed world point.
 | `opts.speed` | `number` | Rotation speed (radians/second) |
 | `opts.elevation` | `number` | Vertical angle (0 = equator, π/2 = top) |
 | `opts.autoRotate` | `boolean` | Continuously rotate (default: `false`) |
+| `opts.angle` | `number` | Starting angle in radians. `0` is the +Z side of the target, `π/2` the +X side. Omitted: an orbiting camera keeps its current angle, any other camera starts at `0`. An explicit `0` is honoured |
+
+Calling `orbit()` again without `angle` keeps the angle the camera has reached, it does not reset it to `0`.
+
+#### `getOrbitAngle()`
+
+Returns the current orbit angle in radians, or `undefined` while the camera does not orbit (no `orbit()` call yet, or a later `follow()`, `setPosition()`, ... removed the orbit).
+
+#### `setOrbitAngle(a)`
+
+Sets the orbit angle in radians. The camera moves on the next advance. Every other orbit option is kept, `autoRotate` included.
+
+The angle is not normalised: a negative angle, or one above `2π`, is kept (the position is periodic). It is stored as an f32, so it reads back rounded. On a camera that does not orbit, `setOrbitAngle()` logs a warning and changes nothing.
 
 #### `lookAt(target)`
 

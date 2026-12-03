@@ -14,6 +14,16 @@ defineSystem('ShowcaseCamera', () => {
     speed: 0.4,
     elevation: Math.PI / 8,
     autoRotate: true,
+    angle: Math.PI / 2, // start on the +X side of the target
+  })
+
+  // Mouse drag: turn the orbit by the horizontal pointer movement
+  const canvas = document.querySelector('canvas')!
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons !== 1) return
+    const a = cam.getOrbitAngle()
+    if (a === undefined) return
+    cam.setOrbitAngle(a + e.movementX * 0.01)
   })
 })
 ```

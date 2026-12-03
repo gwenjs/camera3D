@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
 import { unpackEntityId } from "@gwenjs/core";
@@ -35,7 +35,7 @@ async function setup() {
 
     const log = engine.logger.child("camera3d:test");
     const handle = createCamera3DHandle(camId, engine, log);
-    return { engine, camId, handle };
+    return { engine, camId, handle, log };
 }
 
 describe("createCamera3DHandle", () => {
@@ -215,5 +215,131 @@ describe("createCamera3DHandle", () => {
         handle.followThirdPerson(targetId, { lookAt: { x: 3, y: 0, z: 0 } });
         expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(NULL_ENTITY);
         expect(engine.getComponent(camId, LookAtTarget)?.fixedX).toBeCloseTo(3);
+    });
+});
+
+/** An orbit at the origin; `elevation` 0 keeps the camera on the XZ plane (y = 0). */
+const ORBIT = { target: { x: 0, y: 0, z: 0 }, radius: 10, speed: 1, elevation: 0 };
+
+/** The camera position the orbit frame wrote on the last advance. */
+function positionOf(engine: GwenEngine, camId: ReturnType<GwenEngine["createEntity"]>) {
+    const cam = engine.getComponent(camId, Camera)!;
+    return { x: cam.x, y: cam.y, z: cam.z };
+}
+
+describe("orbit angle", () => {
+    it("orbit({ angle: Math.PI / 2, radius: 10, elevation: 0 }) puts the camera at +X after one advance", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, angle: Math.PI / 2 });
+        await engine.advance(1 / 60);
+        const pos = positionOf(engine, camId);
+        expect(pos.x).toBeCloseTo(10, 4);
+        expect(pos.z).toBeCloseTo(0, 4);
+    });
+
+    it("a second orbit() call without angle keeps the current angle", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, angle: 1 });
+        await engine.advance(1 / 60);
+        handle.orbit({ ...ORBIT, radius: 5 });
+        await engine.advance(1 / 60);
+        const pos = positionOf(engine, camId);
+        expect(pos.x).toBeCloseTo(5 * Math.sin(1), 4);
+        expect(pos.z).toBeCloseTo(5 * Math.cos(1), 4);
+    });
+
+    it("a second orbit() call keeps the angle an auto-rotating camera has reached", async () => {
+        const { engine, handle } = await setup();
+        handle.orbit({ ...ORBIT, autoRotate: true, speed: 1 });
+        for (let frame = 0; frame < 30; frame += 1) await engine.advance(1 / 60);
+        handle.orbit({ ...ORBIT, autoRotate: true, speed: 1, radius: 5 });
+        expect(handle.getOrbitAngle()).toBeCloseTo(0.5, 3);
+    });
+
+    it("getOrbitAngle() returns the angle the frame reached after 1 s at speed 0.5", async () => {
+        const { engine, handle } = await setup();
+        handle.orbit({ ...ORBIT, speed: 0.5, autoRotate: true });
+        for (let frame = 0; frame < 60; frame += 1) await engine.advance(1 / 60);
+        expect(handle.getOrbitAngle()).toBeCloseTo(0.5, 3);
+    });
+
+    it("setOrbitAngle(a) moves the camera on the next advance and keeps autoRotate", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, autoRotate: true });
+        handle.setOrbitAngle(Math.PI / 2);
+        await engine.advance(0.1);
+        const first = positionOf(engine, camId);
+        expect(first.x).toBeCloseTo(10 * Math.sin(Math.PI / 2 + 0.1), 4);
+        expect(first.z).toBeCloseTo(10 * Math.cos(Math.PI / 2 + 0.1), 4);
+        await engine.advance(0.1);
+        const second = positionOf(engine, camId);
+        expect(second.x).toBeCloseTo(10 * Math.sin(Math.PI / 2 + 0.2), 4);
+        expect(second.z).toBeCloseTo(10 * Math.cos(Math.PI / 2 + 0.2), 4);
+    });
+
+    it("an explicit angle 0 is not treated as a missing angle", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, angle: 1 });
+        await engine.advance(1 / 60);
+        handle.orbit({ ...ORBIT, angle: 0 });
+        expect(handle.getOrbitAngle()).toBe(0);
+        await engine.advance(1 / 60);
+        const pos = positionOf(engine, camId);
+        expect(pos.x).toBeCloseTo(0, 4);
+        expect(pos.z).toBeCloseTo(10, 4);
+    });
+
+    it("a negative angle puts the camera on the other side: orbit({ angle: -Math.PI / 2 }) puts it at -X", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, angle: -Math.PI / 2 });
+        await engine.advance(1 / 60);
+        const pos = positionOf(engine, camId);
+        expect(pos.x).toBeCloseTo(-10, 4);
+        expect(pos.z).toBeCloseTo(0, 4);
+        expect(handle.getOrbitAngle()).toBeCloseTo(-Math.PI / 2, 4);
+    });
+
+    it("an angle above 2 PI is kept as given", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.orbit({ ...ORBIT, angle: (5 * Math.PI) / 2 });
+        await engine.advance(1 / 60);
+        const pos = positionOf(engine, camId);
+        expect(pos.x).toBeCloseTo(10, 3);
+        expect(pos.z).toBeCloseTo(0, 3);
+        expect(handle.getOrbitAngle()).toBeCloseTo((5 * Math.PI) / 2, 4);
+    });
+
+    it("getOrbitAngle() is undefined while the camera does not orbit", async () => {
+        const { engine, handle } = await setup();
+        expect(handle.getOrbitAngle()).toBeUndefined();
+        handle.orbit(ORBIT);
+        expect(handle.getOrbitAngle()).toBeCloseTo(0, 4);
+        handle.follow(engine.createEntity());
+        expect(handle.getOrbitAngle()).toBeUndefined();
+        handle.orbit(ORBIT);
+        handle.setPosition(1, 2, 3);
+        expect(handle.getOrbitAngle()).toBeUndefined();
+    });
+
+    it("setOrbitAngle() on a camera that does not orbit logs a warning", async () => {
+        const { handle, log } = await setup();
+        const warn = vi.spyOn(log, "warn");
+        try {
+            handle.setOrbitAngle(1);
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn.mock.calls[0]?.[0]).toContain("setOrbitAngle() ignored");
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it("setOrbitAngle() on a camera that does not orbit leaves the camera untouched", async () => {
+        const { engine, camId, handle } = await setup();
+        handle.setPosition(3, 4, 5);
+        handle.setOrbitAngle(1);
+        await engine.advance(1 / 60);
+        expect(positionOf(engine, camId)).toEqual({ x: 3, y: 4, z: 5 });
+        expect(handle.getOrbitAngle()).toBeUndefined();
+        expect(engine.hasComponent(camId, OrbitBehavior)).toBe(false);
     });
 });
