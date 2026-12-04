@@ -5,7 +5,7 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/core";
-import type { CameraWaypoint, PathOpts, ShakeOpts } from "@gwenjs/camera-core";
+import type { CameraWaypoint, FollowOffsetSpace, PathOpts, ShakeOpts } from "@gwenjs/camera-core";
 
 /** Box bounds in world coordinates. */
 export interface Box {
@@ -55,13 +55,24 @@ export interface Camera3DHandle {
   // ── Shared behaviours (same surface as Camera2DHandle) ────────────────────
 
   /**
-   * Follow an entity. Removes any active CameraPath.
+   * Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera`
+   * on the target is not read. Removes any active CameraPath, look-at and orbit.
    *
-   * @param targetId - Entity to follow.
-   * @param opts.lerp   - Smoothing factor 0–1. 1 = instant. @default 0.1
-   * @param opts.offset - World-space offset applied after following.
+   * @param targetId - Entity to follow. It must be alive and hold a 3D transform.
+   * @param opts.lerp   - Share of the distance covered per 1/60 s, 0 to 1. 1 = instant. @default 0.1
+   * @param opts.offset - Distance kept from the target, in world units. @default { x:0, y:0, z:0 }
+   * @param opts.offsetSpace - `"world"` keeps the offset on the world axes. `"heading"` turns it
+   *   with the yaw of the target (forward is -Z, so `z: 6` is 6 units behind it). @default "world"
+   * @throws {CameraFollowTargetDeadError} `CAMERA:FOLLOW_TARGET_DEAD` for a destroyed target.
+   * @throws {CameraFollowTargetNoTransformError} `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` for a target
+   *   with no 3D transform.
+   * @throws {CameraInvalidFollowOptionsError} `CAMERA:INVALID_FOLLOW_OPTIONS` for an option out of
+   *   range, for example a `lerp` above 1. Nothing changes when it throws.
    */
-  follow(targetId: EntityId, opts?: { lerp?: number; offset?: Vec3 }): void;
+  follow(
+    targetId: EntityId,
+    opts?: { lerp?: number; offset?: Vec3; offsetSpace?: FollowOffsetSpace },
+  ): void;
 
   /**
    * Move the camera to an absolute world position immediately.
@@ -121,25 +132,36 @@ export interface Camera3DHandle {
   // ── 3D-specific behaviours ────────────────────────────────────────────────
 
   /**
-   * Third-person follow: camera orbits behind the target at a fixed offset,
-   * optionally looking at an entity or point.
+   * Third-person follow: the camera stays at `offset` from the target. By default the offset is in
+   * the heading space of the target, so the camera stays behind it and turns with it. Optionally
+   * looks at an entity or point. Throws like `follow`.
    *
    * @param targetId - Entity to follow from a third-person offset.
-   * @param opts.offset  - Camera offset from the target. @default { x:0, y:3, z:-6 }
+   * @param opts.offset  - Camera offset from the target. In the heading space (the default),
+   *   forward is -Z, so `z: 6` is behind it.
+   *   @default { x:0, y:3, z:6 }
+   * @param opts.offsetSpace - `"heading"` turns the offset with the target. `"world"` keeps it
+   *   on the world axes. @default "heading"
    * @param opts.lookAt  - Entity id or world position to orient toward.
-   * @param opts.lerp    - Smoothing factor. @default 0.08
+   * @param opts.lerp    - Share of the distance covered per 1/60 s, 0 to 1. @default 0.08
    */
   followThirdPerson(
     targetId: EntityId,
-    opts?: { offset?: Vec3; lookAt?: EntityId | Vec3; lerp?: number },
+    opts?: {
+      offset?: Vec3;
+      offsetSpace?: FollowOffsetSpace;
+      lookAt?: EntityId | Vec3;
+      lerp?: number;
+    },
   ): void;
 
   /**
    * First-person: camera is attached to `targetId` at `eyeOffset`,
-   * copying the entity's rotation.
+   * copying the entity's rotation. Throws like `follow`.
    *
    * @param targetId - Entity whose transform drives the camera.
-   * @param opts.eyeOffset - Eye position relative to entity origin. @default { x:0, y:1.7, z:0 }
+   * @param opts.eyeOffset - Eye position in the heading space of the target (it turns with the
+   *   target yaw). @default { x:0, y:1.7, z:0 }
    */
   firstPerson(targetId: EntityId, opts?: { eyeOffset?: Vec3 }): void;
 

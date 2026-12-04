@@ -10,17 +10,19 @@ import type { GwenEngine, EntityId } from "@gwenjs/core";
 import type { IGwenLogger } from "@gwenjs/core";
 import {
   Camera,
-  FollowTarget,
   CameraBounds,
   CameraPath,
   CameraErrorCodes,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
   addCameraShake,
+  clearCameraFollow,
   clearCameraPath,
+  setCameraFollow,
   setCameraPath,
   setCameraViewport,
 } from "@gwenjs/camera-core";
+import type { FollowOpts } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 import type { Camera3DHandle, Box } from "./types.js";
@@ -42,24 +44,26 @@ export function createCamera3DHandle(
     return engine.inject("viewportManager");
   }
 
+  /**
+   * Follow the 3D transform of `targetId`, whatever the projection: camera-core would read the 2D
+   * transform for an orthographic camera. Throws before it writes anything, so each caller calls it
+   * before it removes a look-at or an orbit.
+   */
+  function followTransform(targetId: EntityId, opts: FollowOpts | undefined): void {
+    setCameraFollow(engine, id, targetId, { ...opts, source: "3d" });
+  }
+
   return {
     // ── Shared behaviours ──────────────────────────────────────────────────
 
     follow(targetId, opts) {
-      clearCameraPath(engine, id);
+      followTransform(targetId, opts);
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
-      engine.addComponent(id, FollowTarget, {
-        entityId: unpackEntityId(targetId),
-        lerp: opts?.lerp ?? 0.1,
-        offsetX: opts?.offset?.x ?? 0,
-        offsetY: opts?.offset?.y ?? 0,
-        offsetZ: opts?.offset?.z ?? 0,
-      });
     },
 
     setPosition(x, y, z) {
-      engine.removeComponent(id, FollowTarget);
+      clearCameraFollow(engine, id);
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
       clearCameraPath(engine, id);
@@ -73,7 +77,7 @@ export function createCamera3DHandle(
         log.error(`[${CameraErrorCodes.EMPTY_PATH}] ${err.message} — ${err.hint}`);
         throw err;
       }
-      engine.removeComponent(id, FollowTarget);
+      clearCameraFollow(engine, id);
       setCameraPath(engine, id, { waypoints, opts: opts ?? {}, elapsed: 0 });
       engine.addComponent(id, CameraPath, { index: 0, progress: 0 });
     },
@@ -119,15 +123,13 @@ export function createCamera3DHandle(
     // ── 3D-specific behaviours ─────────────────────────────────────────────
 
     followThirdPerson(targetId, opts) {
-      engine.removeComponent(id, OrbitBehavior);
-      const offset = opts?.offset ?? { x: 0, y: 3, z: -6 };
-      engine.addComponent(id, FollowTarget, {
-        entityId: unpackEntityId(targetId),
+      // Forward is -Z: `z: 6` in the heading space of the target is behind it.
+      followTransform(targetId, {
         lerp: opts?.lerp ?? 0.08,
-        offsetX: offset.x,
-        offsetY: offset.y,
-        offsetZ: offset.z,
+        offset: opts?.offset ?? { x: 0, y: 3, z: 6 },
+        offsetSpace: opts?.offsetSpace ?? "heading",
       });
+      engine.removeComponent(id, OrbitBehavior);
       if (opts?.lookAt !== undefined) {
         const lookAt = opts.lookAt;
         if (typeof lookAt === "bigint") {
@@ -153,15 +155,13 @@ export function createCamera3DHandle(
     },
 
     firstPerson(targetId, opts) {
-      engine.removeComponent(id, OrbitBehavior);
-      const eyeOffset = opts?.eyeOffset ?? { x: 0, y: 1.7, z: 0 };
-      engine.addComponent(id, FollowTarget, {
-        entityId: unpackEntityId(targetId),
+      // The eye turns with the target: its offset is in the heading space.
+      followTransform(targetId, {
         lerp: 1, // instant
-        offsetX: eyeOffset.x,
-        offsetY: eyeOffset.y,
-        offsetZ: eyeOffset.z,
+        offset: opts?.eyeOffset ?? { x: 0, y: 1.7, z: 0 },
+        offsetSpace: "heading",
       });
+      engine.removeComponent(id, OrbitBehavior);
       engine.addComponent(id, LookAtTarget, {
         entityId: unpackEntityId(targetId),
         fixedX: 0,
@@ -172,7 +172,7 @@ export function createCamera3DHandle(
     },
 
     orbit(opts) {
-      engine.removeComponent(id, FollowTarget);
+      clearCameraFollow(engine, id);
       engine.removeComponent(id, LookAtTarget);
       clearCameraPath(engine, id);
       // Read before the component is rewritten: an omitted angle keeps the current one.
