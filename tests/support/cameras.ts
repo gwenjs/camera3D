@@ -1,6 +1,7 @@
 import { CameraCorePlugin } from "@gwenjs/camera-core";
 import { withCleanup } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";
 import { createEngine } from "@gwenjs/core/node";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DPlugin } from "../../src/plugin.js";
@@ -9,13 +10,38 @@ import type { Camera3DHandle, Use3DCameraOpts } from "../../src/types.js";
 
 const engines: GwenEngine[] = [];
 
-/** An engine with the render host, camera-core and the camera3D plugin. */
+/** A unit quaternion. */
+export interface Turn {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+}
+
+/** An actor that holds a 3D transform at `at`, turned by `turn`, and nothing else. */
+const Target = defineActor(
+  "camera3d-test-target",
+  definePrefab([]),
+  (at: { x: number; y: number; z: number; turn: Turn }) => {
+    const transform = useTransform3D();
+    transform.setPosition(at.x, at.y, at.z);
+    transform.setRotation(at.turn.x, at.turn.y, at.turn.z, at.turn.w);
+  },
+);
+
+/** Installs the `Target` actor, so `targetAt` can spawn an entity that holds a 3D transform. */
+export async function installTargets(engine: GwenEngine): Promise<void> {
+  await engine.use(Target._plugin);
+}
+
+/** An engine with the render host, camera-core, the camera3D plugin and the `Target` actor. */
 export async function bootEngine(): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities: 100 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
   await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
+  await installTargets(engine);
   return engine;
 }
 
@@ -24,6 +50,17 @@ export async function stopEngines(): Promise<void> {
   while (engines.length > 0) {
     await engines.pop()?.stop();
   }
+}
+
+/** An entity that holds a 3D transform at `at` and no `Camera`. `turn` is a yaw in radians or a quaternion. */
+export function targetAt(
+  engine: GwenEngine,
+  at: { x: number; y: number; z: number },
+  turn: number | Turn = 0,
+): EntityId {
+  const quaternion =
+    typeof turn === "number" ? { x: 0, y: Math.sin(turn / 2), z: 0, w: Math.cos(turn / 2) } : turn;
+  return engine.run(() => Target._plugin.spawn({ ...at, turn: quaternion }));
 }
 
 /** A `use3DCamera` camera on viewport `main`, made inside an engine context. */

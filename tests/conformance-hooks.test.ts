@@ -24,6 +24,7 @@ import {
   use3DCamera,
 } from "../src/index.js";
 import { NO_TARGET } from "../src/components.js";
+import { installTargets, targetAt } from "./support/cameras.js";
 
 const engines: GwenEngine[] = [];
 
@@ -378,6 +379,7 @@ describe("Camera3DPlugin on the hook-only core", () => {
 describe("camera3D on the camera-core per-engine verbs", () => {
   async function makeHandleEngine(): Promise<{ engine: GwenEngine; id: EntityId }> {
     const engine = await makePluginEngine();
+    await installTargets(engine);
     const id = addCamera(engine);
     return { engine, id };
   }
@@ -400,7 +402,7 @@ describe("camera3D on the camera-core per-engine verbs", () => {
     const dropped: Array<unknown> = [];
 
     for (const act of [
-      () => handle.follow(engine.createEntity()),
+      () => handle.follow(targetAt(engine, { x: 0, y: 0, z: 0 })),
       () => handle.setPosition(1, 2, 3),
       () => handle.orbit({ target: { x: 0, y: 0, z: 0 }, radius: 1, speed: 1, elevation: 0 }),
     ]) {

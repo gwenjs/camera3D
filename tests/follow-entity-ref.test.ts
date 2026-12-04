@@ -55,28 +55,9 @@ function addCamera(engine: GwenEngine, at = { x: 0, y: 0, z: 0 }): EntityId {
   return id;
 }
 
-/**
- * A followed entity at `at`. It holds a `Camera` and a 3D transform at the same pose,
- * so a follow reads the same position from either component.
- */
+/** A followed entity at `at`: it holds a 3D transform and no `Camera`. */
 function addTarget(engine: GwenEngine, at = { x: 0, y: 0, z: 0 }): EntityId {
-  const id = engine.run(() => Target._plugin.spawn(at));
-  engine.addComponent(id, Camera, {
-    active: 1,
-    priority: 0,
-    projectionType: 1,
-    x: at.x,
-    y: at.y,
-    z: at.z,
-    rotX: 0,
-    rotY: 0,
-    rotZ: 0,
-    zoom: 1,
-    fov: Math.PI / 3,
-    near: 0.1,
-    far: 1000,
-  });
-  return id;
+  return engine.run(() => Target._plugin.spawn(at));
 }
 
 /** A camera that camera-core moves: only a camera with a viewport is followed. */
@@ -120,7 +101,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("follow(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).follow(target);
@@ -131,7 +112,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("followThirdPerson(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).followThirdPerson(target);
@@ -142,7 +123,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("firstPerson(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).firstPerson(target);
@@ -152,7 +133,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
 });
 
 describe("follow handle verbs move the camera onto the target through camera-core", () => {
-  it("follow(target, { lerp: 1 }) moves the camera onto the Camera position of its target", async () => {
+  it("follow(target, { lerp: 1 }) moves the camera onto the 3D transform position of its target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
     const target = addTarget(engine, TARGET_AT);
