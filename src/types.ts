@@ -156,8 +156,9 @@ export interface Camera3DHandle {
   ): void;
 
   /**
-   * First-person: camera is attached to `targetId` at `eyeOffset`,
-   * copying the entity's rotation. Throws like `follow`.
+   * First-person: camera is attached to `targetId` at `eyeOffset`, copying the pitch, yaw and
+   * roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. A target lost
+   * later (destroyed, recycled slot, no 3D transform) keeps the last rotation.
    *
    * @param targetId - Entity whose transform drives the camera.
    * @param opts.eyeOffset - Eye position in the heading space of the target (it turns with the
@@ -208,6 +209,10 @@ export interface Camera3DHandle {
 
   /**
    * Look at an entity or world position each frame.
+   *
+   * An entity is read through its 3D transform, never its `Camera`: any actor with a transform
+   * works, even one spawned in the same frame. When the entity is lost (destroyed, recycled slot,
+   * no 3D transform) the camera keeps its last rotation; nothing is thrown.
    *
    * Adds `LookAtTarget` component.
    * @param target - Entity id or world-space position to face.
