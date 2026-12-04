@@ -92,7 +92,8 @@ defineSystem('CinematicCamera', () => {
 
 ```ts
 // In a collision handler or system
-cam.shake(0.6, { decay: 0.7, maxAngle: 15 })
+// maxAngle is in radians: 0.05 rad is about 3°
+cam.shake(0.6, { decay: 0.7, maxAngle: 0.05 })
 
 // Lighter shake for ambient effects
 cam.shake(0.2)

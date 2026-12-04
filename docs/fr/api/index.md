@@ -65,13 +65,18 @@ Relie la caméra à un autre viewport enregistré.
 
 #### `shake(intensity, opts?)`
 
-Ajoute du trauma de screen shake.
+Ajoute du trauma de screen shake. Avec une caméra perspective, la vue tourne vraiment autour de ses propres axes, en radians, quelle que soit la direction de la caméra. Avec une caméra orthographique, la vue se déplace et seul le roll tourne. Les options sont les `ShakeOpts` de camera-core.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
-| `intensity` | `number` | — | Trauma dans `[0, 1]`. S'accumule jusqu'à 1. |
-| `opts.decay` | `number` | `0.8` | Multiplicateur de décroissance par frame |
-| `opts.maxAngle` | `number` | `10` | Angle de shake maximum (degrés), appliqué aux deux axes |
+| `intensity` | `number` | — | Trauma à ajouter, 0 ou plus. Le total est plafonné à 1. |
+| `opts.decay` | `number` | `1` | Trauma perdu par seconde, supérieur à 0. Avec `1`, `shake(0.5)` dure 0,5 s. |
+| `opts.maxAngle` | `number \| { pitch?, yaw?, roll? }` | `0.03` (perspective), `0` (orthographique) | Rotation maximale en radians, de 0 à PI. Un nombre règle pitch, yaw et roll. Un objet règle chaque axe ; un axe omis vaut 0. Une caméra orthographique n'applique que le roll. |
+| `opts.maxOffset` | `number \| { x, y }` | `0` (perspective), `20` (orthographique) | Déplacement maximal le long des axes droite et haut de la caméra. Perspective : unités du monde. Orthographique : pixels écran. |
+
+Une option omise garde la valeur du `shake` précédent.
+
+**Lève :** `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) si `intensity` ou une option sort de sa plage, par exemple `maxAngle: 10` (une valeur en °). Rien n'est enregistré.
 
 #### `activate()` / `deactivate()`
 

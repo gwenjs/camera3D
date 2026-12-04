@@ -23,7 +23,7 @@ features:
   - title: Camera Paths
     details: Play a sequence of waypoints with per-waypoint FOV and look-at overrides.
   - title: Screen Shake
-    details: Add trauma-based screen shake with configurable decay and maximum angle, accumulated across multiple calls.
+    details: Add trauma-based screen shake, accumulated across multiple calls, with a decay per second, a maximum angle in radians and an optional move. A perspective camera really turns; an orthographic camera moves and turns only on roll.
   - title: Perspective & Orthographic
     details: Set the FOV and the orthographic zoom at any time via the Camera3DHandle; choose the projection type and the near/far planes in the `use3DCamera` options.
 ---
