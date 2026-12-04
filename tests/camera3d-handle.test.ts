@@ -8,6 +8,7 @@ import { CameraViewportNotFoundError, CameraEmptyPathError } from "@gwenjs/camer
 import { LookAtTarget, OrbitBehavior } from "../src/components.js";
 import { createCamera3DHandle } from "../src/camera3d-handle.js";
 import { Camera3DPlugin } from "../src/plugin.js";
+import { installTargets, targetAt } from "./support/cameras.js";
 
 /** The NULL reference of a `Types.entity` field: both lanes at 4294967295. */
 const NULL_ENTITY = { index: 4294967295, generation: 4294967295 };
@@ -24,6 +25,7 @@ async function setup() {
     await engine.use(RenderHostPlugin());
     await engine.use(CameraCorePlugin());
     await engine.use(Camera3DPlugin());
+    await installTargets(engine);
 
     const camId = engine.createEntity();
     engine.addComponent(camId, Camera, {
@@ -69,12 +71,7 @@ describe("createCamera3DHandle", () => {
 
     it("lookAt(Vec3) after lookAt(entityId) resets the target to the NULL reference", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 5, y: 0, z: 0 });
         handle.lookAt(targetId);
         handle.lookAt({ x: 10, y: 0, z: 0 });
         expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(NULL_ENTITY);
@@ -82,36 +79,21 @@ describe("createCamera3DHandle", () => {
 
     it("lookAt(entityId) adds LookAtTarget with the entity reference of the target", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 5, y: 0, z: 0 });
         handle.lookAt(targetId);
         expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
     });
 
     it("firstPerson() adds LookAtTarget with syncRotation=1", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 0, y: 0, z: 0 });
         handle.firstPerson(targetId);
         expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(1);
     });
 
     it("firstPerson() stores the target as an entity reference with syncRotation=1", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 0, y: 0, z: 0 });
         handle.firstPerson(targetId);
         expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
         expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(1);
@@ -143,12 +125,7 @@ describe("createCamera3DHandle", () => {
 
     it("followThirdPerson() without lookAt removes a pre-existing LookAtTarget", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 0, y: 0, z: 0 });
         handle.lookAt({ x: 0, y: 0, z: 0 });
         handle.followThirdPerson(targetId);
         expect(engine.hasComponent(camId, LookAtTarget)).toBe(false);
@@ -192,12 +169,7 @@ describe("createCamera3DHandle", () => {
 
     it("followThirdPerson() with lookAt as EntityId adds LookAtTarget with the entity reference", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 5, y: 0, z: 0 });
         handle.followThirdPerson(targetId, { lookAt: targetId });
         expect(engine.getComponent(camId, LookAtTarget)?.entityId).toEqual(unpackEntityId(targetId));
         expect(engine.getComponent(camId, LookAtTarget)?.syncRotation).toBe(0);
@@ -205,12 +177,7 @@ describe("createCamera3DHandle", () => {
 
     it("followThirdPerson() with a Vec3 lookAt stores the NULL reference", async () => {
         const { engine, camId, handle } = await setup();
-        const targetId = engine.createEntity();
-        engine.addComponent(targetId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 5, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: 1, near: 0.1, far: 1000,
-        });
+        const targetId = targetAt(engine, { x: 5, y: 0, z: 0 });
         // An entity target first, so the Vec3 branch has a target to reset.
         handle.lookAt(targetId);
         handle.followThirdPerson(targetId, { lookAt: { x: 3, y: 0, z: 0 } });
@@ -315,7 +282,7 @@ describe("orbit angle", () => {
         expect(handle.getOrbitAngle()).toBeUndefined();
         handle.orbit(ORBIT);
         expect(handle.getOrbitAngle()).toBeCloseTo(0, 4);
-        handle.follow(engine.createEntity());
+        handle.follow(targetAt(engine, { x: 0, y: 0, z: 0 }));
         expect(handle.getOrbitAngle()).toBeUndefined();
         handle.orbit(ORBIT);
         handle.setPosition(1, 2, 3);
