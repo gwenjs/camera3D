@@ -7,7 +7,7 @@
  * @example
  * ```ts
  * const cam = use3DCamera({ projection: { type: 'perspective', fov: Math.PI / 3 } })
- * cam.followThirdPerson(playerId, { offset: { x: 0, y: 3, z: -6 } })
+ * cam.followThirdPerson(playerId, { offset: { x: 0, y: 3, z: 6 } }) // behind a player that faces -Z
  * ```
  */
 
