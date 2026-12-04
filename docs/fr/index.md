@@ -23,7 +23,7 @@ features:
   - title: Chemins de caméra
     details: Jouez une séquence de points de passage avec FOV et look-at par étape.
   - title: Screen Shake
-    details: Ajoutez du shake basé sur un trauma avec décroissance et angle maximum configurables, cumulable sur plusieurs appels.
+    details: Ajoutez du shake basé sur un trauma, cumulable sur plusieurs appels, avec une décroissance par seconde, un angle maximum en radians et un déplacement optionnel. Une caméra perspective tourne vraiment ; une caméra orthographique se déplace et ne tourne qu'en roll.
   - title: Perspective & Orthographique
     details: Réglez le FOV et le zoom orthographique à tout moment via le Camera3DHandle ; choisissez le type de projection et les plans near/far dans les options de `use3DCamera`.
 ---
