@@ -12,11 +12,11 @@ import {
   Camera,
   FollowTarget,
   CameraBounds,
-  CameraShake,
   CameraPath,
   CameraErrorCodes,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
+  addCameraShake,
   clearCameraPath,
   setCameraPath,
   setCameraViewport,
@@ -104,25 +104,7 @@ export function createCamera3DHandle(
     },
 
     shake(intensity, opts) {
-      const decay = opts?.decay ?? 0.8;
-      const maxAngle = opts?.maxAngle ?? 10;
-      const current = engine.getComponent(id, CameraShake);
-      if (!current || current.trauma === 0) {
-        engine.addComponent(id, CameraShake, {
-          trauma: Math.min(1, intensity),
-          decay,
-          maxX: maxAngle,
-          maxY: maxAngle,
-        });
-      } else {
-        engine.addComponent(id, CameraShake, {
-          ...current,
-          decay,
-          maxX: maxAngle,
-          maxY: maxAngle,
-          trauma: Math.min(1, current.trauma + intensity),
-        });
-      }
+      addCameraShake(engine, id, intensity, opts);
     },
 
     activate() {

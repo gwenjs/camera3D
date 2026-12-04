@@ -5,7 +5,7 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/core";
-import type { CameraWaypoint, PathOpts } from "@gwenjs/camera-core";
+import type { CameraWaypoint, PathOpts, ShakeOpts } from "@gwenjs/camera-core";
 
 /** Box bounds in world coordinates. */
 export interface Box {
@@ -98,13 +98,20 @@ export interface Camera3DHandle {
   setViewport(viewportId: string): void;
 
   /**
-   * Add screen shake trauma.
+   * Add screen shake trauma. A perspective camera turns about its own axes: a real rotation,
+   * whatever way the camera faces. An orthographic camera moves and turns only on roll.
    *
-   * @param intensity - Trauma amount in the `[0, 1]` range. Values accumulate up to 1.
-   * @param opts.decay    - Per-frame decay multiplier. @default 0.8
-   * @param opts.maxAngle - Maximum shake angle in degrees applied to both axes. @default 10
+   * @param intensity - Trauma to add, 0 or more. The total is capped at 1.
+   * @param opts.decay     - Trauma lost per second, above 0. @default 1 (a full shake lasts 1 s)
+   * @param opts.maxAngle  - Peak turn in radians, 0 to PI. A number sets pitch, yaw and roll; an
+   *   object sets each one, an omitted axis is 0. An orthographic camera applies only roll.
+   *   @default 0.03 on every axis (perspective), 0 (orthographic)
+   * @param opts.maxOffset - Peak move along the camera right and up axes. Perspective: world units.
+   *   Orthographic: screen pixels. @default 0 (perspective), 20 (orthographic)
+   * @throws {CameraInvalidShakeOptionsError} `CAMERA:INVALID_SHAKE_OPTIONS` when `intensity` or an
+   *   option is out of range, for example a `maxAngle` in degrees. Nothing is stored.
    */
-  shake(intensity: number, opts?: { decay?: number; maxAngle?: number }): void;
+  shake(intensity: number, opts?: ShakeOpts): void;
 
   /** Enable rendering of this camera. */
   activate(): void;
