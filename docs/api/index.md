@@ -35,13 +35,20 @@ Returned by `use3DCamera()` and `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Follow an entity. Removes any active path.
+Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera` on the target is not read. Removes any active path, look-at and orbit.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
-| `targetId` | `EntityId` | — | Entity to follow |
-| `opts.lerp` | `number` | `0.1` | Smoothing factor 0–1 (1 = instant) |
-| `opts.offset` | `Vec3` | `{0,0,0}` | World-space offset |
+| `targetId` | `EntityId` | — | Entity to follow. It must be alive and hold a 3D transform. |
+| `opts.lerp` | `number` | `0.1` | Share of the distance covered per 1/60 s, 0 to 1 (1 = instant). It is time based: the same speed at any frame rate. |
+| `opts.offset` | `Vec3` | `{0,0,0}` | Distance kept from the target, in world units |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` keeps the offset on the world axes. `"heading"` turns it with the yaw of the target. Forward is -Z, so `z: 6` is 6 units behind it. |
+
+**Throws** (nothing changes when it throws: the previous follow, look-at and orbit stay):
+
+- `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`): the target is destroyed.
+- `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`): the target has no 3D transform.
+- `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`): an option is out of range, for example `lerp` above 1.
 
 #### `setPosition(x, y, z)`
 
@@ -88,23 +95,24 @@ Enable or disable rendering of this camera.
 
 #### `followThirdPerson(targetId, opts?)`
 
-Third-person follow: camera stays at `offset` behind the target.
+Third-person follow: the camera stays at `offset` from the target. By default the offset is in the heading space of the target (forward is -Z, so `z: 6` is behind it), so the camera stays behind the target and turns with it. Throws like `follow`.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
 | `targetId` | `EntityId` | — | Entity to follow |
-| `opts.offset` | `Vec3` | `{x:0,y:3,z:-6}` | Camera offset from the target |
+| `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Camera offset from the target |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` turns the offset with the target. `"world"` keeps it on the world axes. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entity or position to face |
-| `opts.lerp` | `number` | `0.08` | Smoothing factor |
+| `opts.lerp` | `number` | `0.08` | Share of the distance covered per 1/60 s, 0 to 1 |
 
 #### `firstPerson(targetId, opts?)`
 
-Attach the camera to an entity, copying its rotation.
+Attach the camera to an entity, copying its rotation. Throws like `follow`.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
 | `targetId` | `EntityId` | — | Entity driving the camera |
-| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Eye height offset |
+| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Eye position from the target. It turns with the yaw of the target. |
 
 #### `orbit(opts)`
 

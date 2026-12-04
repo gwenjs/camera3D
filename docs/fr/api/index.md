@@ -35,13 +35,20 @@ Retourné par `use3DCamera()` et `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Suit une entité. Supprime tout chemin actif.
+Suit le transform 3D d'une entité, avec une caméra perspective ou orthographique. Un `Camera` sur la cible n'est pas lu. Supprime tout chemin, look-at et orbite actifs.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
-| `targetId` | `EntityId` | — | Entité à suivre |
-| `opts.lerp` | `number` | `0.1` | Facteur de lissage 0–1 (1 = instantané) |
-| `opts.offset` | `Vec3` | `{0,0,0}` | Décalage en espace monde |
+| `targetId` | `EntityId` | — | Entité à suivre. Elle doit être vivante et avoir un transform 3D. |
+| `opts.lerp` | `number` | `0.1` | Part de la distance parcourue par 1/60 s, de 0 à 1 (1 = instantané). Il dépend du temps : même vitesse à toute fréquence d'image. |
+| `opts.offset` | `Vec3` | `{0,0,0}` | Distance gardée par rapport à la cible, en unités monde |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` garde le décalage sur les axes du monde. `"heading"` le tourne avec le lacet de la cible. L'avant est -Z, donc `z: 6` est 6 unités derrière elle. |
+
+**Lève** (rien ne change quand l'appel lève : le suivi, le look-at et l'orbite précédents restent) :
+
+- `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`) : la cible est détruite.
+- `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`) : la cible n'a pas de transform 3D.
+- `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`) : une option sort de sa plage, par exemple `lerp` au-dessus de 1.
 
 #### `setPosition(x, y, z)`
 
@@ -88,23 +95,24 @@ Active ou désactive le rendu de cette caméra.
 
 #### `followThirdPerson(targetId, opts?)`
 
-Suivi troisième personne : la caméra reste à `offset` derrière la cible.
+Suivi troisième personne : la caméra reste à `offset` de la cible. Par défaut, le décalage suit le lacet de la cible (l'avant est -Z, donc `z: 6` est derrière elle), donc la caméra reste derrière la cible et tourne avec elle. Lève comme `follow`.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `targetId` | `EntityId` | — | Entité à suivre |
-| `opts.offset` | `Vec3` | `{x:0,y:3,z:-6}` | Décalage caméra depuis la cible |
+| `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Décalage caméra depuis la cible |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` tourne le décalage avec la cible. `"world"` le garde sur les axes du monde. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entité ou position à regarder |
-| `opts.lerp` | `number` | `0.08` | Facteur de lissage |
+| `opts.lerp` | `number` | `0.08` | Part de la distance parcourue par 1/60 s, de 0 à 1 |
 
 #### `firstPerson(targetId, opts?)`
 
-Attache la caméra à une entité en copiant sa rotation.
+Attache la caméra à une entité en copiant sa rotation. Lève comme `follow`.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `targetId` | `EntityId` | — | Entité pilotant la caméra |
-| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Décalage position des yeux |
+| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Position des yeux depuis la cible. Elle tourne avec le lacet de la cible. |
 
 #### `orbit(opts)`
 

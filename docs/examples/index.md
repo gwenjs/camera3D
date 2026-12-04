@@ -52,8 +52,9 @@ import { use3DCamera } from '@gwenjs/camera3d'
 defineSystem('ThirdPersonCamera', () => {
   const cam = use3DCamera({ viewport: 'main' })
 
+  // Forward is -Z, so z: 6 is behind the player. The offset turns with the player.
   cam.followThirdPerson(playerId, {
-    offset: { x: 0, y: 3, z: -6 },
+    offset: { x: 0, y: 3, z: 6 },
     lookAt: playerId,
     lerp: 0.08,
   })
