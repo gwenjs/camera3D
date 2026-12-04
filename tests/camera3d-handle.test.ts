@@ -154,23 +154,24 @@ describe("createCamera3DHandle", () => {
         expect(engine.hasComponent(camId, LookAtTarget)).toBe(false);
     });
 
-    it("shake() uses default decay=0.8 and maxAngle=10", async () => {
+    it("shake() stores the perspective defaults of camera-core: decay 1, 0.03 rad on every axis, no move", async () => {
         const { engine, camId, handle } = await setup();
         handle.shake(0.5);
         const shake = engine.getComponent(camId, CameraShake);
+        expect(shake).toMatchObject({ decay: 1, maxX: 0, maxY: 0 });
         expect(shake?.trauma).toBeCloseTo(0.5);
-        expect(shake?.decay).toBeCloseTo(0.8);
-        expect(shake?.maxX).toBeCloseTo(10);
-        expect(shake?.maxY).toBeCloseTo(10);
+        expect(shake?.maxPitch).toBeCloseTo(0.03, 5);
+        expect(shake?.maxYaw).toBeCloseTo(0.03, 5);
+        expect(shake?.maxRoll).toBeCloseTo(0.03, 5);
     });
 
-    it("shake() accepts custom decay and maxAngle opts", async () => {
+    it("shake() accepts custom decay, maxAngle and maxOffset opts", async () => {
         const { engine, camId, handle } = await setup();
-        handle.shake(0.6, { decay: 0.4, maxAngle: 20 });
+        handle.shake(0.6, { decay: 0.4, maxAngle: { yaw: 0.2 }, maxOffset: 3 });
         const shake = engine.getComponent(camId, CameraShake);
+        expect(shake).toMatchObject({ maxPitch: 0, maxRoll: 0, maxX: 3, maxY: 3 });
         expect(shake?.decay).toBeCloseTo(0.4);
-        expect(shake?.maxX).toBeCloseTo(20);
-        expect(shake?.maxY).toBeCloseTo(20);
+        expect(shake?.maxYaw).toBeCloseTo(0.2);
     });
 
     it("shake() accumulates trauma on repeated calls", async () => {
