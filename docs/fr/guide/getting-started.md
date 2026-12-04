@@ -51,8 +51,9 @@ defineSystem('ThirdPersonCamera', () => {
 
   onUpdate(() => {
     // playerId est un EntityId résolu par ailleurs
+    // L'avant est -Z, donc z: 6 est derrière le joueur. Le décalage tourne avec lui.
     cam.followThirdPerson(playerId, {
-      offset: { x: 0, y: 3, z: -6 },
+      offset: { x: 0, y: 3, z: 6 },
       lookAt: playerId,
     })
   })
