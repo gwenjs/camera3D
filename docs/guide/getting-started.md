@@ -87,4 +87,6 @@ A camera at rotation `(0, 0, 0)` looks toward -Z. Rotation is a set of Euler ang
 
 `lookAt`, `orbit` and a path waypoint `lookAt` set `rotY` and `rotX` so the camera faces its target. With `d` the unit vector from the camera to its target, `rotY = atan2(-d.x, -d.z)` and `rotX = asin(d.y)`. A camera exactly on its target gets `rotX` and `rotY` at 0.
 
+An entity target is read through its 3D transform, never its `Camera`. `firstPerson` copies the pitch, yaw and roll of that transform. A lost target (destroyed, recycled slot, no 3D transform) leaves the rotation as it was.
+
 This is the GWEN math convention: `vec3Forward()` is `(0, 0, -1)` and `quatFromEuler` uses the YXZ order (see `docs/api/math.md` in gwenjs/gwen).

@@ -107,7 +107,7 @@ Suivi troisième personne : la caméra reste à `offset` de la cible. Par défau
 
 #### `firstPerson(targetId, opts?)`
 
-Attache la caméra à une entité en copiant sa rotation. Lève comme `follow`.
+Attache la caméra à une entité. À chaque frame, elle copie le tangage, le lacet et le roulis de sa transformation 3D (jamais de sa `Camera`). Lève comme `follow`. Si la cible est perdue ensuite, la caméra garde sa dernière rotation.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
@@ -142,6 +142,8 @@ L'angle n'est pas normalisé : un angle négatif, ou supérieur à `2π`, est co
 #### `lookAt(target)`
 
 Oriente la caméra vers une entité ou un point à chaque frame.
+
+Une entité est lue par sa transformation 3D, jamais par sa `Camera` : tout acteur doté d'une transformation convient, même s'il apparaît dans la même frame. Le `lookAt` entité d'un point de passage de chemin est lu de la même façon. Quand la cible est perdue (détruite, emplacement recyclé, pas de transformation 3D), la caméra garde sa dernière rotation. Rien n'est levé.
 
 #### `setRotation(x, y, z)`
 

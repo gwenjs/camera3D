@@ -107,7 +107,7 @@ Third-person follow: the camera stays at `offset` from the target. By default th
 
 #### `firstPerson(targetId, opts?)`
 
-Attach the camera to an entity, copying its rotation. Throws like `follow`.
+Attach the camera to an entity, copying the pitch, yaw and roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. If the target is lost later, the camera keeps its last rotation.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -142,6 +142,8 @@ The angle is not normalised: a negative angle, or one above `2π`, is kept (the 
 #### `lookAt(target)`
 
 Orient the camera toward an entity or point each frame.
+
+An entity is read through its 3D transform, never its `Camera`: any actor with a transform works, even one spawned in the same frame. A path waypoint `lookAt` entity is read the same way. When the target is lost (destroyed, recycled slot, no 3D transform), the camera keeps its last rotation. Nothing is thrown.
 
 #### `setRotation(x, y, z)`
 
