@@ -48,6 +48,7 @@ Suit le transform 3D d'une entité, avec une caméra perspective ou orthographiq
 
 - `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`) : la cible est détruite.
 - `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`) : la cible n'a pas de transform 3D.
+- `CameraFollowTargetDormantError` (`CAMERA:FOLLOW_TARGET_DORMANT`) : la cible est un acteur d'un pool que son pool a libéré. Une cible libérée sans transform 3D reçoit d'abord `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. Le pool libère à la fin de la frame : un suivi demandé dans la frame du `release()` est donc accepté, et la frame suivante déclenche `camera:follow-lost` avec la raison `dormant`.
 - `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`) : une option sort de sa plage, par exemple `lerp` au-dessus de 1.
 
 #### `setPosition(x, y, z)`

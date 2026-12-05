@@ -66,6 +66,9 @@ export interface Camera3DHandle {
    * @throws {CameraFollowTargetDeadError} `CAMERA:FOLLOW_TARGET_DEAD` for a destroyed target.
    * @throws {CameraFollowTargetNoTransformError} `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` for a target
    *   with no 3D transform.
+   * @throws {CameraFollowTargetDormantError} `CAMERA:FOLLOW_TARGET_DORMANT` for a pooled actor its
+   *   pool released (a released target with no 3D transform gets
+   *   `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first).
    * @throws {CameraInvalidFollowOptionsError} `CAMERA:INVALID_FOLLOW_OPTIONS` for an option out of
    *   range, for example a `lerp` above 1. Nothing changes when it throws.
    */

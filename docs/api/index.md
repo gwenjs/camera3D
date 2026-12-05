@@ -48,6 +48,7 @@ Follow the 3D transform of an entity, with a perspective or an orthographic came
 
 - `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`): the target is destroyed.
 - `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`): the target has no 3D transform.
+- `CameraFollowTargetDormantError` (`CAMERA:FOLLOW_TARGET_DORMANT`): the target is a pooled actor its pool released. A released target with no 3D transform gets `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first. The pool releases at the end of the frame, so a follow asked in the frame of the `release()` is accepted and the next frame fires `camera:follow-lost` with reason `dormant`.
 - `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`): an option is out of range, for example `lerp` above 1.
 
 #### `setPosition(x, y, z)`
