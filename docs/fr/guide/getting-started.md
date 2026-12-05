@@ -89,4 +89,12 @@ Une caméra à la rotation `(0, 0, 0)` regarde vers -Z. La rotation est un ensem
 
 Une entité cible est lue par sa transformation 3D, jamais par sa `Camera`. `firstPerson` copie le tangage, le lacet et le roulis de cette transformation. Une cible perdue (détruite, emplacement recyclé, pas de transformation 3D) laisse la rotation telle quelle.
 
+Pour réagir à une cible perdue, écoutez `camera3d:look-at-lost`. Il est émis une fois par caméra et par cible, avec `reason` à `"destroyed"` ou `"no-transform"` :
+
+```ts
+engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
+  console.warn(`caméra ${cameraId} a perdu ${targetId} : ${reason}`)
+})
+```
+
 C'est la convention des maths GWEN : `vec3Forward()` vaut `(0, 0, -1)` et `quatFromEuler` utilise l'ordre YXZ (voir `docs/api/math.md` dans gwenjs/gwen).
