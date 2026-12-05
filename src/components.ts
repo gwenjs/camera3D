@@ -25,7 +25,8 @@ export const NO_TARGET = { index: 4294967295, generation: 4294967295 } as const;
  *   `(fixedX, fixedY, fixedZ)`.
  * - When `syncRotation === 1`: copy the pitch, yaw and roll (YXZ) of that 3D transform
  *   (first-person mode).
- * - A lost target (destroyed, recycled slot, no 3D transform) keeps the rotation.
+ * - A lost target (destroyed, recycled slot, no 3D transform, or a pooled target its pool
+ *   released) keeps the rotation.
  */
 export const LookAtTarget = defineComponent({
   name: "LookAtTarget",

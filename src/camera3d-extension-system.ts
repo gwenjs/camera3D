@@ -62,7 +62,15 @@ interface Loss {
 interface LookAtLost {
   cameraId: EntityId;
   targetId: EntityId;
-  reason: "destroyed" | "no-transform";
+  reason: "destroyed" | "no-transform" | "dormant";
+}
+
+/** The `camera3d:look-at-lost` reason of a reader status that loses the target, else undefined. */
+function lostReason(status: CameraTargetStatus): LookAtLost["reason"] | undefined {
+  if (status === CameraTargetStatus.Gone) return "destroyed";
+  if (status === CameraTargetStatus.NoTransform) return "no-transform";
+  if (status === CameraTargetStatus.Dormant) return "dormant";
+  return undefined;
 }
 
 /**
@@ -98,11 +106,13 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
   /**
    * Reads the 3D pose of the entity `index, generation`, target of the camera at `row` of `rows`,
    * into `pose`. Returns true when `pose` holds it; on false the caller keeps the rotation.
-   * A destroyed target or a recycled slot (`Gone`) and a live entity with no 3D transform
-   * (`NoTransform`) are a loss, told once per camera, source and target in `losses`, the map of the
-   * source (look-at or path) that asks: a `camera3d:look-at-lost` payload,
-   * plus one `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` log for no transform. A pose not committed yet
-   * (`Pending`) or a status this version does not know is not a loss.
+   * A destroyed target or a recycled slot (`Gone`), a live entity with no 3D transform
+   * (`NoTransform`) and a pooled actor its pool released (`Dormant`) are a loss, told once per
+   * camera, source and target in `losses`, the map of the source (look-at or path) that asks: a
+   * `camera3d:look-at-lost` payload, plus one `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` log for no
+   * transform only. A dormant target gives no log, and the camera turns toward it again once the
+   * pool acquires it: the loss record is forgotten when the camera stops reading it. A pose not
+   * committed yet (`Pending`) or a status this version does not know is not a loss.
    */
   const read = (
     rows: CameraRows,
@@ -113,10 +123,9 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
   ): boolean => {
     const status = targets.read3D(index, generation, pose);
     if (status === CameraTargetStatus.Ok) return true;
-    if (status !== CameraTargetStatus.Gone && status !== CameraTargetStatus.NoTransform) {
-      // Pending, or a status this version does not know: not a loss.
-      return false;
-    }
+    const reason = lostReason(status);
+    // Pending, or a status this version does not know: not a loss.
+    if (reason === undefined) return false;
     const cameraId = rows.entityId(row);
     const record = losses.get(cameraId);
     if (record !== undefined && record.index === index && record.generation === generation) {
@@ -126,7 +135,6 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
     }
     losses.set(cameraId, { index, generation, frame });
     const targetId = createEntityId(index, generation);
-    const reason = status === CameraTargetStatus.Gone ? "destroyed" : "no-transform";
     lostEvents.push({ cameraId, targetId, reason });
     if (reason === "no-transform") {
       const error = new CameraFollowTargetNoTransformError(cameraId, targetId, "3d");
