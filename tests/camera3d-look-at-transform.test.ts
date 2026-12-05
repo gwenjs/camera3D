@@ -42,7 +42,7 @@ const TURNED: [number, number, number] = [0.1, 0.2, 0.3];
 interface Lost {
   cameraId: EntityId;
   targetId: EntityId;
-  reason: "destroyed" | "no-transform";
+  reason: "destroyed" | "no-transform" | "dormant";
 }
 
 /** Every `camera3d:look-at-lost` of the engine, in order. */
