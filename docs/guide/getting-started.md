@@ -89,4 +89,12 @@ A camera at rotation `(0, 0, 0)` looks toward -Z. Rotation is a set of Euler ang
 
 An entity target is read through its 3D transform, never its `Camera`. `firstPerson` copies the pitch, yaw and roll of that transform. A lost target (destroyed, recycled slot, no 3D transform) leaves the rotation as it was.
 
+To react to a lost target, listen to `camera3d:look-at-lost`. It fires once per camera and target, with `reason` `"destroyed"` or `"no-transform"`:
+
+```ts
+engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
+  console.warn(`camera ${cameraId} lost ${targetId}: ${reason}`)
+})
+```
+
 This is the GWEN math convention: `vec3Forward()` is `(0, 0, -1)` and `quatFromEuler` uses the YXZ order (see `docs/api/math.md` in gwenjs/gwen).
