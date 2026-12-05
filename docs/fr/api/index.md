@@ -107,7 +107,7 @@ Suivi troisième personne : la caméra reste à `offset` de la cible. Par défau
 
 #### `firstPerson(targetId, opts?)`
 
-Attache la caméra à une entité. À chaque frame, elle copie le tangage, le lacet et le roulis de sa transformation 3D (jamais de sa `Camera`). Lève comme `follow`. Si la cible est perdue ensuite, la caméra garde sa dernière rotation et [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois.
+Attache la caméra à une entité. À chaque frame, elle copie le tangage, le lacet et le roulis de sa transformation 3D (jamais de sa `Camera`). Lève comme `follow`. Si la cible est perdue ensuite (y compris une cible d'un pool que son pool a libérée), la caméra garde sa dernière rotation et [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
@@ -143,7 +143,7 @@ L'angle n'est pas normalisé : un angle négatif, ou supérieur à `2π`, est co
 
 Oriente la caméra vers une entité ou un point à chaque frame.
 
-Une entité est lue par sa transformation 3D, jamais par sa `Camera` : tout acteur doté d'une transformation convient, même s'il apparaît dans la même frame. Le `lookAt` entité d'un point de passage de chemin est lu de la même façon. Quand la cible est perdue (détruite, emplacement recyclé, pas de transformation 3D), la caméra garde sa dernière rotation. Rien n'est levé : [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois, et une cible sans transformation 3D logue aussi `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois.
+Une entité est lue par sa transformation 3D, jamais par sa `Camera` : tout acteur doté d'une transformation convient, même s'il apparaît dans la même frame. Le `lookAt` entité d'un point de passage de chemin est lu de la même façon. Quand la cible est perdue (détruite, emplacement recyclé, pas de transformation 3D, ou acteur d'un pool que son pool a libéré), la caméra garde sa dernière rotation. Rien n'est levé : [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois, et une cible sans transformation 3D logue aussi `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois. Une cible d'un pool ne logue rien : la caméra se tourne de nouveau vers elle dès que le pool l'acquiert.
 
 #### `setRotation(x, y, z)`
 
@@ -194,7 +194,7 @@ const handle = service.getCamera3dHandle(opts?)
 
 ```ts
 engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
-  // reason : 'destroyed' | 'no-transform'
+  // reason : 'destroyed' | 'no-transform' | 'dormant'
 })
 ```
 
@@ -202,9 +202,9 @@ engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
 |-------|------|-------------|
 | `cameraId` | `EntityId` | La caméra qui a perdu sa cible |
 | `targetId` | `EntityId` | L'entité qu'elle regardait |
-| `reason` | `"destroyed" \| "no-transform"` | `"destroyed"` : l'entité a été détruite ou son emplacement recyclé. `"no-transform"` : l'entité est vivante sans transformation 3D ; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` est aussi logué une fois. |
+| `reason` | `"destroyed" \| "no-transform" \| "dormant"` | `"destroyed"` : l'entité a été détruite ou son emplacement recyclé. `"no-transform"` : l'entité est vivante sans transformation 3D ; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` est aussi logué une fois. `"dormant"` : l'entité est un acteur d'un pool que son pool a libéré ; rien n'est logué, et la caméra se tourne de nouveau vers elle dès que le pool l'acquiert. Un acteur de pool doit avoir au moins une ligne de composant pour que le pool le marque dormant. |
 
-Il est émis une fois par caméra et par cible. Une caméra qui a un `lookAt` et un `lookAt` de point de passage signale chacun des deux. Il est émis de nouveau si la caméra a regardé ailleurs puis revient, ou pour une nouvelle cible perdue plus tard. Une cible apparue dans la même frame n'est pas perdue.
+Il est émis une fois par caméra et par cible. Une caméra qui a un `lookAt` et un `lookAt` de point de passage signale chacun des deux. Il est émis de nouveau si la caméra a regardé ailleurs puis revient, ou pour une nouvelle cible perdue plus tard. Il est aussi émis de nouveau quand le pool acquiert le même acteur de pool puis le libère de nouveau. Une cible apparue dans la même frame n'est pas perdue.
 
 ---
 

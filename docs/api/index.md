@@ -107,7 +107,7 @@ Third-person follow: the camera stays at `offset` from the target. By default th
 
 #### `firstPerson(targetId, opts?)`
 
-Attach the camera to an entity, copying the pitch, yaw and roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. If the target is lost later, the camera keeps its last rotation and [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once.
+Attach the camera to an entity, copying the pitch, yaw and roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. If the target is lost later (including a pooled target its pool released), the camera keeps its last rotation and [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -143,7 +143,7 @@ The angle is not normalised: a negative angle, or one above `2π`, is kept (the 
 
 Orient the camera toward an entity or point each frame.
 
-An entity is read through its 3D transform, never its `Camera`: any actor with a transform works, even one spawned in the same frame. A path waypoint `lookAt` entity is read the same way. When the target is lost (destroyed, recycled slot, no 3D transform), the camera keeps its last rotation. Nothing is thrown: [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once, and a target with no 3D transform also logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once.
+An entity is read through its 3D transform, never its `Camera`: any actor with a transform works, even one spawned in the same frame. A path waypoint `lookAt` entity is read the same way. When the target is lost (destroyed, recycled slot, no 3D transform, or a pooled actor its pool released), the camera keeps its last rotation. Nothing is thrown: [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once, and a target with no 3D transform also logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once. A pooled target gives no log: the camera turns toward it again once the pool acquires it.
 
 #### `setRotation(x, y, z)`
 
@@ -194,7 +194,7 @@ Fired after the look-at frame when a camera loses the entity it looks at (`lookA
 
 ```ts
 engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
-  // reason: 'destroyed' | 'no-transform'
+  // reason: 'destroyed' | 'no-transform' | 'dormant'
 })
 ```
 
@@ -202,9 +202,9 @@ engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
 |-------|------|-------------|
 | `cameraId` | `EntityId` | The camera that lost its target |
 | `targetId` | `EntityId` | The entity it looked at |
-| `reason` | `"destroyed" \| "no-transform"` | `"destroyed"`: the entity was destroyed or its slot recycled. `"no-transform"`: the entity is alive with no 3D transform; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` is also logged once. |
+| `reason` | `"destroyed" \| "no-transform" \| "dormant"` | `"destroyed"`: the entity was destroyed or its slot recycled. `"no-transform"`: the entity is alive with no 3D transform; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` is also logged once. `"dormant"`: the entity is a pooled actor its pool released; nothing is logged, and the camera turns toward it again once the pool acquires it. A pooled actor needs at least one component row for the pool to mark it dormant. |
 
-It fires once per camera and target. A camera that holds a `lookAt` and a path waypoint `lookAt` tells each of them. It fires again after the camera looked at something else and came back, or for a new target lost later. A target spawned in the same frame is not lost.
+It fires once per camera and target. A camera that holds a `lookAt` and a path waypoint `lookAt` tells each of them. It fires again after the camera looked at something else and came back, or for a new target lost later. It also fires again when the pool acquires the same pooled actor and releases it again. A target spawned in the same frame is not lost.
 
 ---
 
