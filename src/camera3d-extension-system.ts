@@ -21,10 +21,11 @@
  */
 
 import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
-import { unpackEntityId, useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { createEntityId, unpackEntityId, useEngine } from "@gwenjs/core";
+import type { EntityId, GwenEngine } from "@gwenjs/core";
 import {
   Camera,
+  CameraFollowTargetNoTransformError,
   CameraPath,
   CameraTargetStatus,
   getCameraPath,
@@ -43,6 +44,26 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
 
 /** Same signature as `engine.createQuery` and `useQuery`. */
 type CreateQuery = GwenEngine["createQuery"];
+
+/** The rows of a camera chunk: `read` asks the camera id only when it finds a loss. */
+interface CameraRows {
+  entityId(row: number): EntityId;
+}
+
+/** The lost target a camera already told about. */
+interface Loss {
+  index: number;
+  generation: number;
+  /** Last frame the camera still looked at it: an older record is dropped when the frame ends. */
+  frame: number;
+}
+
+/** One `camera3d:look-at-lost` payload, emitted when the frame ends. */
+interface LookAtLost {
+  cameraId: EntityId;
+  targetId: EntityId;
+  reason: "destroyed" | "no-transform";
+}
 
 /**
  * Builds the three queries (orbit, look-at, path) with `createQuery` and returns the frame that
@@ -67,17 +88,62 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
     scaleY: 1,
     scaleZ: 1,
   };
+  // The lost target each camera told about, by camera: one map per source, as a camera can hold a
+  // `LookAtTarget` and a `CameraPath` at once. Empty in the steady state.
+  const lookAtLosses = new Map<EntityId, Loss>();
+  const pathLosses = new Map<EntityId, Loss>();
+  const lostEvents: LookAtLost[] = [];
+  let frame = 0;
 
   /**
-   * Reads the 3D pose of the entity `index, generation` into `pose`. Returns true when `pose` holds
-   * it. A destroyed target, a recycled slot, no 3D transform, a pose not committed yet (`Pending`)
-   * or a status this version does not know: false, and the caller keeps the rotation.
+   * Reads the 3D pose of the entity `index, generation`, target of the camera at `row` of `rows`,
+   * into `pose`. Returns true when `pose` holds it; on false the caller keeps the rotation.
+   * A destroyed target or a recycled slot (`Gone`) and a live entity with no 3D transform
+   * (`NoTransform`) are a loss, told once per camera, source and target in `losses`, the map of the
+   * source (look-at or path) that asks: a `camera3d:look-at-lost` payload,
+   * plus one `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` log for no transform. A pose not committed yet
+   * (`Pending`) or a status this version does not know is not a loss.
    */
-  const read = (index: number, generation: number): boolean =>
-    targets.read3D(index, generation, pose) === CameraTargetStatus.Ok;
+  const read = (
+    rows: CameraRows,
+    row: number,
+    index: number,
+    generation: number,
+    losses: Map<EntityId, Loss>,
+  ): boolean => {
+    const status = targets.read3D(index, generation, pose);
+    if (status === CameraTargetStatus.Ok) return true;
+    if (status !== CameraTargetStatus.Gone && status !== CameraTargetStatus.NoTransform) {
+      // Pending, or a status this version does not know: not a loss.
+      return false;
+    }
+    const cameraId = rows.entityId(row);
+    const record = losses.get(cameraId);
+    if (record !== undefined && record.index === index && record.generation === generation) {
+      // Already told: the camera still looks at it.
+      record.frame = frame;
+      return false;
+    }
+    losses.set(cameraId, { index, generation, frame });
+    const targetId = createEntityId(index, generation);
+    const reason = status === CameraTargetStatus.Gone ? "destroyed" : "no-transform";
+    lostEvents.push({ cameraId, targetId, reason });
+    if (reason === "no-transform") {
+      const error = new CameraFollowTargetNoTransformError(cameraId, targetId, "3d");
+      engine.logger.error(error.message, { code: error.code });
+    }
+    return false;
+  };
+
+  /** Forgets a loss the camera no longer looks at, so looking back at it tells it again. */
+  const dropStale = (record: Loss, cameraId: EntityId, losses: Map<EntityId, Loss>): void => {
+    if (record.frame !== frame) losses.delete(cameraId);
+  };
 
   // `dt` is in seconds.
   return (dt) => {
+    frame += 1;
+
     // ── OrbitBehavior ────────────────────────────────────────────────────────
 
     for (const chunk of orbitQuery) {
@@ -131,7 +197,7 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
           ty = lookAt.fixedY[row]!;
           tz = lookAt.fixedZ[row]!;
         } else {
-          const found = read(index, generation);
+          const found = read(chunk, row, index, generation, lookAtLosses);
           // A read can touch wasm memory and detach the views taken before it: take the chunk
           // views again after it, whatever it returned.
           lookAt = chunk.get(LookAtTarget);
@@ -184,7 +250,7 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
 
           if (typeof target === "bigint") {
             const { index, generation } = unpackEntityId(target);
-            const found = read(index, generation);
+            const found = read(chunk, row, index, generation, pathLosses);
             // Same as the look-at loop: take the chunk views again after the read.
             path = chunk.get(CameraPath);
             cam = chunk.get(Camera);
@@ -205,6 +271,15 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
         }
       }
     }
+
+    // ── Look-at targets lost this frame ──────────────────────────────────────
+
+    if (lookAtLosses.size > 0) lookAtLosses.forEach(dropStale);
+    if (pathLosses.size > 0) pathLosses.forEach(dropStale);
+    for (const lost of lostEvents) {
+      void engine.hooks.callHook("camera3d:look-at-lost", lost);
+    }
+    lostEvents.length = 0;
   };
 }
 
