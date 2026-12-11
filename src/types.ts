@@ -4,7 +4,7 @@
  */
 
 import type { Vec3 } from "@gwenjs/math";
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
 import type { CameraWaypoint, FollowOffsetSpace, PathOpts, ShakeOpts } from "@gwenjs/camera-core";
 
 /** Box bounds in world coordinates. */

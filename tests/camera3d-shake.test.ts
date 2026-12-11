@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { advanceFrames, bootEngine, cameraOn, stopEngines, viewOf } from "./support/cameras.js";
 
 afterEach(stopEngines);

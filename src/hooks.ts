@@ -1,5 +1,5 @@
-import { defineHooks } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import { defineHooks } from "#gwen/core";
+import type { EntityId } from "@gwenjs/schema";
 
 /**
  * The runtime hooks `@gwenjs/camera3d` emits, all in the `camera3d` namespace.

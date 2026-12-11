@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
-import { unpackEntityId } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
+import { unpackEntityId } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, CameraShake, setCameraViewport } from "@gwenjs/camera-core";
 import { CameraViewportNotFoundError, CameraEmptyPathError } from "@gwenjs/camera-core";

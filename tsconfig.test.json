@@ -6,7 +6,8 @@
     "declaration": false,
     "declarationMap": false,
     "types": [
-      "node"
+      "node",
+      "@gwenjs/vite/virtual"
     ]
   },
   "include": [

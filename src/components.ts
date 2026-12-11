@@ -7,7 +7,8 @@
  * the computed euler angles into `Camera.rotX/Y/Z` before `CameraSystem` reads them.
  */
 
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 
 /**
  * The NULL reference of a `Types.entity` field: both lanes at `4294967295`. A `LookAtTarget` whose

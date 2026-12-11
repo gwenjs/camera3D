@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Camera, CameraCorePlugin, getCameraViewport } from "@gwenjs/camera-core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DPlugin, use3DCamera } from "../src/index.js";
 import type { Camera3DHandle } from "../src/index.js";

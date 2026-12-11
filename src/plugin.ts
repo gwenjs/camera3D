@@ -5,7 +5,7 @@
  * and registers the Camera3dService under 'camera3d'.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import {
   Camera,

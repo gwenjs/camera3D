@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import { GwenPluginDependencyError } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { GwenPluginDependencyError } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DPlugin } from "../src/index.js";

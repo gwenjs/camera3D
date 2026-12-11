@@ -5,9 +5,9 @@
  * Camera3DExtensionSystem + CameraSystem tick.
  */
 
-import { unpackEntityId } from "@gwenjs/core";
-import type { GwenEngine, EntityId } from "@gwenjs/core";
-import type { IGwenLogger } from "@gwenjs/core";
+import { unpackEntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import type { EntityId, IGwenLogger } from "@gwenjs/schema";
 import {
   Camera,
   CameraBounds,
