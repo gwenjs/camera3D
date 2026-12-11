@@ -1,7 +1,8 @@
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import { withCleanup } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
-import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";
+import { withCleanup } from "#gwen/core";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import { defineActor, definePrefab, useTransform3D } from "#gwen/actor";
 import { createEngine } from "@gwenjs/core/node";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DPlugin } from "../../src/plugin.js";

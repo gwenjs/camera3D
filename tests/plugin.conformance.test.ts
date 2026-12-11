@@ -1,5 +1,5 @@
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { describePluginConformance } from "@gwenjs/plugin-conformance/vitest";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 

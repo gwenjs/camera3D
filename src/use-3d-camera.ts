@@ -11,8 +11,8 @@
  * ```
  */
 
-import { useEngine, onCleanup } from "@gwenjs/core";
-import { useService } from "@gwenjs/core/system";
+import { useEngine, onCleanup } from "#gwen/core";
+import { useService } from "#gwen/system";
 import {
   Camera,
   CameraErrorCodes,

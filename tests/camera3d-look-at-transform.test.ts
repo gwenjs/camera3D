@@ -1,5 +1,6 @@
 import { Camera, CameraFollowTargetNoTransformError } from "@gwenjs/camera-core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { quatFromEuler } from "@gwenjs/math";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Camera3DHandle, Use3DCameraOpts } from "../src/types.js";

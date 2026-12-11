@@ -10,10 +10,12 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
-import { GwenPluginDependencyError, unpackEntityId } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { GwenPluginDependencyError } from "#gwen/core";
+import { unpackEntityId } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
+import { defineSystem, onBeforeUpdate, useQuery } from "#gwen/system";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import {
   Camera3DExtensionSystem,

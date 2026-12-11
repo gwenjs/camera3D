@@ -1,5 +1,7 @@
-import { defineComponent, Types } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import {
   defineActor,
   defineActorPool,
@@ -7,7 +9,7 @@ import {
   useActorPool,
   useEntityId,
   useTransform3D,
-} from "@gwenjs/core/actor";
+} from "#gwen/actor";
 
 let poolCount = 0;
 

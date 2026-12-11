@@ -20,9 +20,10 @@
  *   z = target.z + radius * cos(angle) * cos(elevation)
  */
 
-import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
-import { createEntityId, unpackEntityId, useEngine } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { defineSystem, onBeforeUpdate, useQuery } from "#gwen/system";
+import { createEntityId, unpackEntityId } from "@gwenjs/schema";
+import { useEngine } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
 import {
   Camera,
   CameraFollowTargetNoTransformError,
@@ -33,7 +34,7 @@ import {
 } from "@gwenjs/camera-core";
 import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
-import type { TransformSample3D } from "@gwenjs/schema";
+import type { TransformSample3D, EntityId } from "@gwenjs/schema";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {

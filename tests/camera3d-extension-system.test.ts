@@ -1,7 +1,7 @@
 // tests/camera3d-extension-system.test.ts
 import { describe, it, expect, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, CameraPath, setCameraPath, setCameraViewport } from "@gwenjs/camera-core";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "../src/components.js";

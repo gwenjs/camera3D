@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Camera } from "@gwenjs/camera-core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import type { Camera3DHandle } from "../src/types.js";
 import { advanceFrames, bootEngine, cameraOn, stopEngines, viewOf } from "./support/cameras.js";
 import { pooledTargets } from "./support/pooled-targets.js";
