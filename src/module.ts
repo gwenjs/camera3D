@@ -18,6 +18,24 @@ export default defineGwenModule<Camera3dOptions>({
   defaults: {
     layers: { main: { order: 0 } },
   },
+  // `cameraRealClock` belongs to the camera-core module (its flag). This module only adds the
+  // calls of this package that put a camera on real time. The service method
+  // `getCamera3dHandle` is not an export: the build cannot see it, and the feature stays on
+  // wherever a modal overlay can exist (`sceneStack`).
+  features: [
+    {
+      name: "cameraRealClock",
+      uses: [
+        {
+          call: "use3DCamera",
+          from: "@gwenjs/camera3d",
+          option: "clock",
+          value: "real",
+          what: 'clock: "real"',
+        },
+      ],
+    },
+  ],
   async setup(options, kit) {
     kit.addPlugin({
       src: "@gwenjs/camera3d",

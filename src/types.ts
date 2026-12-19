@@ -5,7 +5,13 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { CameraWaypoint, FollowOffsetSpace, PathOpts, ShakeOpts } from "@gwenjs/camera-core";
+import type {
+  CameraClock,
+  CameraWaypoint,
+  FollowOffsetSpace,
+  PathOpts,
+  ShakeOpts,
+} from "@gwenjs/camera-core";
 
 /** Box bounds in world coordinates. */
 export interface Box {
@@ -44,6 +50,12 @@ export interface Use3DCameraOpts {
     /** Far clipping plane. @default 1000 (perspective) or 1 (orthographic) */
     far?: number;
   };
+  /**
+   * `"sim"` (default): orbit, follow, path and shake stop while the game is held (a modal overlay)
+   * and slow down with `timeScale`. `"real"`: they keep running on real time (a menu camera).
+   * In dev, any other value throws `CAMERA:INVALID_CLOCK` before the camera is made.
+   */
+  clock?: CameraClock;
 }
 
 /**
@@ -275,8 +287,13 @@ export interface Camera3dService {
   /**
    * Create a new 3D camera handle.
    *
+   * The camera belongs to the scope current at the call (scene factory, `onEnter`, actor, system)
+   * and is destroyed with it, like `use3DCamera`. Called outside any scope, it lives until the
+   * engine stops.
+   *
    * @param opts - Configuration options for the camera.
    * @returns The camera handle, or null if creation failed.
+   * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
    */
   getCamera3dHandle(opts?: Use3DCameraOpts): Camera3DHandle | null;
 }

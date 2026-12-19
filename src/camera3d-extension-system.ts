@@ -31,6 +31,7 @@ import {
   CameraTargetStatus,
   getCameraPath,
   getCameraTargetReader,
+  getRealClockCameras,
 } from "@gwenjs/camera-core";
 import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
@@ -149,7 +150,10 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
     if (record.frame !== frame) losses.delete(cameraId);
   };
 
-  // `dt` is in seconds.
+  // The cameras on real time (`clock: "real"`), live. Empty while the real clock is off.
+  const real = getRealClockCameras(engine);
+
+  // `dt` is in seconds: the simulation step, 0 while the game is held or at `timeScale` 0.
   return (dt) => {
     frame += 1;
 
@@ -166,9 +170,12 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
         const radius = orbit.radius[row]!;
         const elevation = orbit.elevation[row]!;
 
+        // A camera on the real clock turns on real time, like its follow, path and shake.
+        const step =
+          real.size > 0 && real.has(chunk.entityId(row)) ? engine.time.realDeltaTime : dt;
         const newAngle =
           orbit.autoRotate[row] === 1
-            ? orbit.angle[row]! + orbit.speed[row]! * dt
+            ? orbit.angle[row]! + orbit.speed[row]! * step
             : orbit.angle[row]!;
 
         const x = targetX + radius * Math.sin(newAngle) * Math.cos(elevation);
