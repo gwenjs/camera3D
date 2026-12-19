@@ -105,6 +105,42 @@ describe("getCamera3dHandle belongs to its scope", () => {
     expect([inA, inB, x]).toEqual([1, 1, 7]);
   });
 
+  // Nothing in camera3D frees this camera: core's `engine.stop()` teardown closes the engine's
+  // per-engine values, so the camera can no longer be read, moved or stepped.
+  it("AC2 getCamera3dHandle outside any scope: the camera is gone at engine.stop, its handle can no longer read or move it", async () => {
+    const engine = await boot();
+    const handle = engine.inject("camera3d").getCamera3dHandle({ position: { x: 7, y: 0, z: 5 } });
+    if (handle === null) throw new Error("getCamera3dHandle returned null");
+    handle.orbit({
+      target: { x: 0, y: 0, z: 0 },
+      radius: 5,
+      speed: 1,
+      elevation: 0,
+      autoRotate: true,
+    });
+    const A = empty();
+    await enter(engine, [A]);
+    await engine.advance(1 / 60);
+    const live = handle.getOrbitAngle();
+    await engine.stop();
+    const after = (call: () => unknown): unknown => {
+      try {
+        return call();
+      } catch (error) {
+        return error;
+      }
+    };
+    const gone = {
+      code: "CORE:ENGINE_DISPOSED",
+      message: expect.stringContaining("Cannot create a per-engine value after engine.stop()."),
+    };
+    expect(live).toBeCloseTo(1 / 60);
+    expect({
+      read: after(() => handle.getOrbitAngle()),
+      move: after(() => handle.setPosition(1, 2, 3)),
+    }).toMatchObject({ read: gone, move: gone });
+  });
+
   it.each(["factory", "system"] as const)(
     "AC2 getCamera3dHandle in the scene %s: the camera dies with the scene",
     async (where) => {
