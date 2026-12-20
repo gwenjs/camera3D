@@ -15,8 +15,11 @@ The framework packages are peer dependencies: `@gwenjs/core`, `@gwenjs/kit`, `@g
 Declare the module in `gwen.config.ts`; the build installs `Camera3DPlugin` after the framework camera provider.
 
 ```ts
+import { defineConfig } from "@gwenjs/app";
+import camera3d from "@gwenjs/camera3d/module";
+
 export default defineConfig({
-  modules: [["@gwenjs/camera3d", { layers: { main: { order: 0 } } }]],
+  modules: [camera3d({ layers: { main: { order: 0 } } })],
 });
 ```
 

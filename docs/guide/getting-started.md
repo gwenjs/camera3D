@@ -13,9 +13,10 @@ Register the module in `gwen.config.ts`:
 ```ts
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import camera3d from '@gwenjs/camera3d/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/camera3d'],
+  modules: [camera3d()],
 })
 ```
 
