@@ -2,7 +2,8 @@
  * Build-time GWEN module for @gwenjs/camera3d.
  *
  * Add to gwen.config.ts:
- *   modules: [['@gwenjs/camera3d', { layers: { main: { order: 0 } } }]]
+ *   import camera3d from '@gwenjs/camera3d/module'
+ *   modules: [camera3d({ layers: { main: { order: 0 } } })]
  *
  * IMPORTANT: Never import from './index.js' here — always import from './plugin.js'.
  */
