@@ -2,6 +2,7 @@
   ".": {
     "values": [
       "Camera3DExtensionSystem",
+      "Camera3DHooks",
       "Camera3DPlugin",
       "LookAtTarget",
       "OrbitBehavior",

@@ -5,7 +5,8 @@
  * and registers the Camera3dService under 'camera3d'.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
+import { getCurrentScope } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import {
   Camera,
@@ -13,6 +14,7 @@ import {
   CameraViewportNotFoundError,
   setCameraViewport,
 } from "@gwenjs/camera-core";
+import { applyClockOption, assertClockOption } from "./clock.js";
 import { installCamera3DExtension } from "./camera3d-extension-system.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
 import type { Camera3dOptions, Camera3dService, Use3DCameraOpts, Camera3DHandle } from "./types.js";
@@ -61,7 +63,16 @@ export const Camera3DPlugin = definePlugin(
 
           const proj = opts.projection;
           const isPerspective = proj?.type !== "orthographic";
+          if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+            assertClockOption(opts.clock, "getCamera3dHandle");
+
+          // The camera belongs to the scope current at the call. Its cleanup is registered before
+          // anything is written. Outside any scope, the camera lives until the engine stops.
+          const owner = getCurrentScope();
           const id = engine.createEntity();
+          owner?.onCleanup(() => {
+            engine.destroyEntity(id);
+          });
 
           engine.addComponent(id, Camera, {
             active: 1,
@@ -80,6 +91,7 @@ export const Camera3DPlugin = definePlugin(
           });
 
           setCameraViewport(engine, id, viewportId);
+          applyClockOption(engine, id, opts.clock);
 
           return createCamera3DHandle(id, engine, log);
         },

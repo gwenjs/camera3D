@@ -2,7 +2,7 @@
 
 ## `use3DCamera(opts?)`
 
-Crée une entité caméra 3D liée à un viewport. L'entité est détruite automatiquement quand le contexte englobant (système, acteur, scène) est démonté.
+Crée une entité caméra 3D liée à un viewport. L'entité est détruite automatiquement quand le contexte englobant (système, acteur, scène) est démonté. `use3DCamera` est la forme normale dans un jeu ; `useCamera` de `@gwenjs/camera-core` est la brique pour écrire un plugin de caméra personnalisé.
 
 ```ts
 import { use3DCamera } from '@gwenjs/camera3d'
@@ -23,7 +23,7 @@ const cam = use3DCamera({
 
 **Retourne :** `Camera3DHandle`
 
-**Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré.
+**Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré. Les viewports déclarés dans `gwen.config.ts`, ou `main` par défaut quand aucun n'est déclaré, existent dès que l'hôte de rendu est installé : tous les `setup` de plugin et toutes les factories de scène, de système ou d'acteur peuvent donc les lire. `viewport:add` est émis à l'installation, et `set()` sur un id déjà enregistré redimensionne le viewport.
 
 ---
 
@@ -35,13 +35,21 @@ Retourné par `use3DCamera()` et `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Suit une entité. Supprime tout chemin actif.
+Suit le transform 3D d'une entité, avec une caméra perspective ou orthographique. Un `Camera` sur la cible n'est pas lu. Supprime tout chemin, look-at et orbite actifs.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
-| `targetId` | `EntityId` | — | Entité à suivre |
-| `opts.lerp` | `number` | `0.1` | Facteur de lissage 0–1 (1 = instantané) |
-| `opts.offset` | `Vec3` | `{0,0,0}` | Décalage en espace monde |
+| `targetId` | `EntityId` | — | Entité à suivre. Elle doit être vivante et avoir un transform 3D. |
+| `opts.lerp` | `number` | `0.1` | Part de la distance parcourue par 1/60 s, de 0 à 1 (1 = instantané). Il dépend du temps : même vitesse à toute fréquence d'image. |
+| `opts.offset` | `Vec3` | `{0,0,0}` | Distance gardée par rapport à la cible, en unités monde |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` garde le décalage sur les axes du monde. `"heading"` le tourne avec le lacet de la cible. L'avant est -Z, donc `z: 6` est 6 unités derrière elle. |
+
+**Lève** (rien ne change quand l'appel lève : le suivi, le look-at et l'orbite précédents restent) :
+
+- `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`) : la cible est détruite.
+- `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`) : la cible n'a pas de transform 3D.
+- `CameraFollowTargetDormantError` (`CAMERA:FOLLOW_TARGET_DORMANT`) : la cible est un acteur d'un pool que son pool a libéré. Une cible libérée sans transform 3D reçoit d'abord `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. Le pool libère à la fin de la frame : un suivi demandé dans la frame du `release()` est donc accepté, et la frame suivante déclenche `camera:follow-lost` avec la raison `dormant`.
+- `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`) : une option sort de sa plage, par exemple `lerp` au-dessus de 1.
 
 #### `setPosition(x, y, z)`
 
@@ -65,13 +73,18 @@ Relie la caméra à un autre viewport enregistré.
 
 #### `shake(intensity, opts?)`
 
-Ajoute du trauma de screen shake.
+Ajoute du trauma de screen shake. Avec une caméra perspective, la vue tourne vraiment autour de ses propres axes, en radians, quelle que soit la direction de la caméra. Avec une caméra orthographique, la vue se déplace et seul le roll tourne. Les options sont les `ShakeOpts` de camera-core.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
-| `intensity` | `number` | — | Trauma dans `[0, 1]`. S'accumule jusqu'à 1. |
-| `opts.decay` | `number` | `0.8` | Multiplicateur de décroissance par frame |
-| `opts.maxAngle` | `number` | `10` | Angle de shake maximum (degrés), appliqué aux deux axes |
+| `intensity` | `number` | — | Trauma à ajouter, 0 ou plus. Le total est plafonné à 1. |
+| `opts.decay` | `number` | `1` | Trauma perdu par seconde, supérieur à 0. Avec `1`, `shake(0.5)` dure 0,5 s. |
+| `opts.maxAngle` | `number \| { pitch?, yaw?, roll? }` | `0.03` (perspective), `0` (orthographique) | Rotation maximale en radians, de 0 à PI. Un nombre règle pitch, yaw et roll. Un objet règle chaque axe ; un axe omis vaut 0. Une caméra orthographique n'applique que le roll. |
+| `opts.maxOffset` | `number \| { x, y }` | `0` (perspective), `20` (orthographique) | Déplacement maximal le long des axes droite et haut de la caméra. Perspective : unités du monde. Orthographique : pixels écran. |
+
+Une option omise garde la valeur du `shake` précédent.
+
+**Lève :** `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) si `intensity` ou une option sort de sa plage, par exemple `maxAngle: 10` (une valeur en °). Rien n'est enregistré.
 
 #### `activate()` / `deactivate()`
 
@@ -83,23 +96,24 @@ Active ou désactive le rendu de cette caméra.
 
 #### `followThirdPerson(targetId, opts?)`
 
-Suivi troisième personne : la caméra reste à `offset` derrière la cible.
+Suivi troisième personne : la caméra reste à `offset` de la cible. Par défaut, le décalage suit le lacet de la cible (l'avant est -Z, donc `z: 6` est derrière elle), donc la caméra reste derrière la cible et tourne avec elle. Lève comme `follow`.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `targetId` | `EntityId` | — | Entité à suivre |
-| `opts.offset` | `Vec3` | `{x:0,y:3,z:-6}` | Décalage caméra depuis la cible |
+| `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Décalage caméra depuis la cible |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` tourne le décalage avec la cible. `"world"` le garde sur les axes du monde. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entité ou position à regarder |
-| `opts.lerp` | `number` | `0.08` | Facteur de lissage |
+| `opts.lerp` | `number` | `0.08` | Part de la distance parcourue par 1/60 s, de 0 à 1 |
 
 #### `firstPerson(targetId, opts?)`
 
-Attache la caméra à une entité en copiant sa rotation.
+Attache la caméra à une entité. À chaque frame, elle copie le tangage, le lacet et le roulis de sa transformation 3D (jamais de sa `Camera`). Lève comme `follow`. Si la cible est perdue ensuite (y compris une cible d'un pool que son pool a libérée), la caméra garde sa dernière rotation et [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `targetId` | `EntityId` | — | Entité pilotant la caméra |
-| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Décalage position des yeux |
+| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Position des yeux depuis la cible. Elle tourne avec le lacet de la cible. |
 
 #### `orbit(opts)`
 
@@ -112,10 +126,25 @@ Orbite autour d'un point fixe en espace monde.
 | `opts.speed` | `number` | Vitesse de rotation (radians/seconde) |
 | `opts.elevation` | `number` | Angle vertical (0 = équateur, π/2 = sommet) |
 | `opts.autoRotate` | `boolean` | Rotation continue (défaut : `false`) |
+| `opts.angle` | `number` | Angle de départ en radians. `0` est le côté +Z de la cible, `π/2` le côté +X. Omis : une caméra déjà en orbite garde son angle courant, toute autre caméra démarre à `0`. Un `0` explicite est respecté |
+
+Un nouvel appel à `orbit()` sans `angle` garde l'angle atteint par la caméra, il ne le remet pas à `0`.
+
+#### `getOrbitAngle()`
+
+Retourne l'angle d'orbite courant en radians, ou `undefined` tant que la caméra n'est pas en orbite (aucun appel à `orbit()`, ou un `follow()`, `setPosition()`, ... ultérieur a retiré l'orbite).
+
+#### `setOrbitAngle(a)`
+
+Définit l'angle d'orbite en radians. La caméra bouge à la prochaine avance. Toutes les autres options d'orbite sont conservées, `autoRotate` compris.
+
+L'angle n'est pas normalisé : un angle négatif, ou supérieur à `2π`, est conservé (la position est périodique). Il est stocké en f32, donc il est relu arrondi. Sur une caméra qui n'est pas en orbite, `setOrbitAngle()` journalise un avertissement et ne change rien.
 
 #### `lookAt(target)`
 
 Oriente la caméra vers une entité ou un point à chaque frame.
+
+Une entité est lue par sa transformation 3D, jamais par sa `Camera` : tout acteur doté d'une transformation convient, même s'il apparaît dans la même frame. Le `lookAt` entité d'un point de passage de chemin est lu de la même façon. Quand la cible est perdue (détruite, emplacement recyclé, pas de transformation 3D, ou acteur d'un pool que son pool a libéré), la caméra garde sa dernière rotation. Rien n'est levé : [`camera3d:look-at-lost`](#camera3d-look-at-lost) est émis une fois, et une cible sans transformation 3D logue aussi `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois. Une cible d'un pool ne logue rien : la caméra se tourne de nouveau vers elle dès que le pool l'acquiert.
 
 #### `setRotation(x, y, z)`
 
@@ -153,6 +182,30 @@ const handle = service.getCamera3dHandle(opts?)
 ```
 
 `getCamera3dHandle(opts?)` accepte les mêmes options que `use3DCamera()` et retourne un `Camera3DHandle | null`. Retourne `null` (et logue un avertissement) si le viewport n'est pas trouvé. Contrairement à `use3DCamera()`, aucun cleanup n'est enregistré — vous gérez le cycle de vie de l'entité.
+
+---
+
+## Hooks
+
+`Camera3DHooks` liste les hooks d'exécution de `@gwenjs/camera3d`. Importer le package les type sur `engine.hooks`.
+
+### `camera3d:look-at-lost`
+
+Émis après la frame de visée quand une caméra perd l'entité qu'elle regarde (`lookAt`, `firstPerson` ou le `lookAt` d'un point de passage de chemin). La caméra garde sa dernière rotation.
+
+```ts
+engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
+  // reason : 'destroyed' | 'no-transform' | 'dormant'
+})
+```
+
+| Champ | Type | Description |
+|-------|------|-------------|
+| `cameraId` | `EntityId` | La caméra qui a perdu sa cible |
+| `targetId` | `EntityId` | L'entité qu'elle regardait |
+| `reason` | `"destroyed" \| "no-transform" \| "dormant"` | `"destroyed"` : l'entité a été détruite ou son emplacement recyclé. `"no-transform"` : l'entité est vivante sans transformation 3D ; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` est aussi logué une fois. `"dormant"` : l'entité est un acteur d'un pool que son pool a libéré ; rien n'est logué, et la caméra se tourne de nouveau vers elle dès que le pool l'acquiert. Un acteur de pool doit avoir au moins une ligne de composant pour que le pool le marque dormant. |
+
+Il est émis une fois par caméra et par cible. Une caméra qui a un `lookAt` et un `lookAt` de point de passage signale chacun des deux. Il est émis de nouveau si la caméra a regardé ailleurs puis revient, ou pour une nouvelle cible perdue plus tard. Il est aussi émis de nouveau quand le pool acquiert le même acteur de pool puis le libère de nouveau. Une cible apparue dans la même frame n'est pas perdue.
 
 ---
 

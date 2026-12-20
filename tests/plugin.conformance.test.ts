@@ -1,5 +1,5 @@
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { describePluginConformance } from "@gwenjs/plugin-conformance/vitest";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 
@@ -7,7 +7,6 @@ import { RenderHostPlugin } from "@gwenjs/renderer-core";
 async function fixture(engine: GwenEngine): Promise<void> {
   // Started first: components staged before the first frame make core warn about its staging view.
   await engine.startExternal();
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   const service = engine.inject("camera3d");
   const orbit = service.getCamera3dHandle();
   const lookAt = service.getCamera3dHandle();

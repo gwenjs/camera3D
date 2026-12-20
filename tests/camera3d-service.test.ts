@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, getCameraViewport } from "@gwenjs/camera-core";
 import { Camera3DPlugin } from "../src/plugin.js";
@@ -16,7 +17,6 @@ async function makeEngine() {
   const engine = await createEngine({ maxEntities: 100 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
   return engine;

@@ -15,16 +15,21 @@ The framework packages are peer dependencies: `@gwenjs/core`, `@gwenjs/kit`, `@g
 Declare the module in `gwen.config.ts`; the build installs `Camera3DPlugin` after the framework camera provider.
 
 ```ts
+import { defineConfig } from "@gwenjs/app";
+import camera3d from "@gwenjs/camera3d/module";
+
 export default defineConfig({
-  modules: [["@gwenjs/camera3d", { layers: { main: { order: 0 } } }]],
+  modules: [camera3d({ layers: { main: { order: 0 } } })],
 });
 ```
 
-Then ask for a camera in a system, an actor or a scene:
+Then ask for a camera in a system, an actor or a scene. `use3DCamera` is the normal form in a game; `useCamera` from `@gwenjs/camera-core` is the building block for writing a custom camera plugin.
 
 ```ts
 const camera = use3DCamera({ viewport: "main", position: { x: 0, y: 2, z: 10 } });
 ```
+
+Viewports declared in `gwen.config.ts`, or the default `main` when none is declared, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. `viewport:add` is emitted at install, and `set()` on an already registered id is a resize.
 
 ## Public API
 
@@ -35,6 +40,7 @@ Entry `@gwenjs/camera3d`:
 - `createCamera3DHandle`: builds a `Camera3DHandle` for an existing camera entity.
 - `Camera3DExtensionSystem`: the system that runs orbit, look-at and path cameras. `Camera3DPlugin` runs that frame itself; install the system on its own only without the plugin.
 - `LookAtTarget`, `OrbitBehavior`: components read by that system.
+- `Camera3DHooks`: the runtime hooks of the plugin. `camera3d:look-at-lost` (`{ cameraId, targetId, reason: "destroyed" | "no-transform" | "dormant" }`) fires once when a look-at camera loses its target; the camera keeps its last rotation.
 - Types: `Use3DCameraOpts`, `Camera3DHandle`, `Box`, `Camera3dOptions`, `Camera3dService`.
 
 Entry `@gwenjs/camera3d/module`: the build-time module (default export).

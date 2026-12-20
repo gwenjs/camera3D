@@ -2,7 +2,7 @@
 
 ## `use3DCamera(opts?)`
 
-Creates a 3D camera entity bound to a viewport. The entity is automatically destroyed when the enclosing context (system, actor, scene) is torn down.
+Creates a 3D camera entity bound to a viewport. The entity is automatically destroyed when the enclosing context (system, actor, scene) is torn down. `use3DCamera` is the normal form in a game; `useCamera` from `@gwenjs/camera-core` is the building block for writing a custom camera plugin.
 
 ```ts
 import { use3DCamera } from '@gwenjs/camera3d'
@@ -23,7 +23,7 @@ const cam = use3DCamera({
 
 **Returns:** `Camera3DHandle`
 
-**Throws:** `CameraViewportNotFoundError` if the viewport is not registered.
+**Throws:** `CameraViewportNotFoundError` if the viewport is not registered. Viewports declared in `gwen.config.ts`, or the default `main` when none is declared, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. `viewport:add` is emitted at install, and `set()` on an already registered id is a resize.
 
 ---
 
@@ -35,13 +35,21 @@ Returned by `use3DCamera()` and `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Follow an entity. Removes any active path.
+Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera` on the target is not read. Removes any active path, look-at and orbit.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
-| `targetId` | `EntityId` | — | Entity to follow |
-| `opts.lerp` | `number` | `0.1` | Smoothing factor 0–1 (1 = instant) |
-| `opts.offset` | `Vec3` | `{0,0,0}` | World-space offset |
+| `targetId` | `EntityId` | — | Entity to follow. It must be alive and hold a 3D transform. |
+| `opts.lerp` | `number` | `0.1` | Share of the distance covered per 1/60 s, 0 to 1 (1 = instant). It is time based: the same speed at any frame rate. |
+| `opts.offset` | `Vec3` | `{0,0,0}` | Distance kept from the target, in world units |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` keeps the offset on the world axes. `"heading"` turns it with the yaw of the target. Forward is -Z, so `z: 6` is 6 units behind it. |
+
+**Throws** (nothing changes when it throws: the previous follow, look-at and orbit stay):
+
+- `CameraFollowTargetDeadError` (`CAMERA:FOLLOW_TARGET_DEAD`): the target is destroyed.
+- `CameraFollowTargetNoTransformError` (`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`): the target has no 3D transform.
+- `CameraFollowTargetDormantError` (`CAMERA:FOLLOW_TARGET_DORMANT`): the target is a pooled actor its pool released. A released target with no 3D transform gets `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first. The pool releases at the end of the frame, so a follow asked in the frame of the `release()` is accepted and the next frame fires `camera:follow-lost` with reason `dormant`.
+- `CameraInvalidFollowOptionsError` (`CAMERA:INVALID_FOLLOW_OPTIONS`): an option is out of range, for example `lerp` above 1.
 
 #### `setPosition(x, y, z)`
 
@@ -65,13 +73,18 @@ Re-bind the camera to a different registered viewport.
 
 #### `shake(intensity, opts?)`
 
-Add screen shake trauma.
+Add screen shake trauma. On a perspective camera the view really turns about its own axes, in radians, whatever way the camera faces. On an orthographic camera the view moves and only roll turns. Options are camera-core `ShakeOpts`.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
-| `intensity` | `number` | — | Trauma amount in `[0, 1]`. Accumulates up to 1. |
-| `opts.decay` | `number` | `0.8` | Per-frame decay multiplier |
-| `opts.maxAngle` | `number` | `10` | Maximum shake angle (degrees) applied to both axes |
+| `intensity` | `number` | — | Trauma to add, 0 or more. The total is capped at 1. |
+| `opts.decay` | `number` | `1` | Trauma lost per second, above 0. With `1`, `shake(0.5)` lasts 0.5 s. |
+| `opts.maxAngle` | `number \| { pitch?, yaw?, roll? }` | `0.03` (perspective), `0` (orthographic) | Peak turn in radians, 0 to PI. A number sets pitch, yaw and roll. An object sets each axis; an omitted axis is 0. An orthographic camera applies only roll. |
+| `opts.maxOffset` | `number \| { x, y }` | `0` (perspective), `20` (orthographic) | Peak move along the camera right and up axes. Perspective: world units. Orthographic: screen pixels. |
+
+An omitted option keeps the value of the previous `shake`.
+
+**Throws:** `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) when `intensity` or an option is out of range, for example `maxAngle: 10` (a value in °). Nothing is stored.
 
 #### `activate()` / `deactivate()`
 
@@ -83,23 +96,24 @@ Enable or disable rendering of this camera.
 
 #### `followThirdPerson(targetId, opts?)`
 
-Third-person follow: camera stays at `offset` behind the target.
+Third-person follow: the camera stays at `offset` from the target. By default the offset is in the heading space of the target (forward is -Z, so `z: 6` is behind it), so the camera stays behind the target and turns with it. Throws like `follow`.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
 | `targetId` | `EntityId` | — | Entity to follow |
-| `opts.offset` | `Vec3` | `{x:0,y:3,z:-6}` | Camera offset from the target |
+| `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Camera offset from the target |
+| `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` turns the offset with the target. `"world"` keeps it on the world axes. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entity or position to face |
-| `opts.lerp` | `number` | `0.08` | Smoothing factor |
+| `opts.lerp` | `number` | `0.08` | Share of the distance covered per 1/60 s, 0 to 1 |
 
 #### `firstPerson(targetId, opts?)`
 
-Attach the camera to an entity, copying its rotation.
+Attach the camera to an entity, copying the pitch, yaw and roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. If the target is lost later (including a pooled target its pool released), the camera keeps its last rotation and [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
 | `targetId` | `EntityId` | — | Entity driving the camera |
-| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Eye height offset |
+| `opts.eyeOffset` | `Vec3` | `{x:0,y:1.7,z:0}` | Eye position from the target. It turns with the yaw of the target. |
 
 #### `orbit(opts)`
 
@@ -112,10 +126,25 @@ Orbit a fixed world point.
 | `opts.speed` | `number` | Rotation speed (radians/second) |
 | `opts.elevation` | `number` | Vertical angle (0 = equator, π/2 = top) |
 | `opts.autoRotate` | `boolean` | Continuously rotate (default: `false`) |
+| `opts.angle` | `number` | Starting angle in radians. `0` is the +Z side of the target, `π/2` the +X side. Omitted: an orbiting camera keeps its current angle, any other camera starts at `0`. An explicit `0` is honoured |
+
+Calling `orbit()` again without `angle` keeps the angle the camera has reached, it does not reset it to `0`.
+
+#### `getOrbitAngle()`
+
+Returns the current orbit angle in radians, or `undefined` while the camera does not orbit (no `orbit()` call yet, or a later `follow()`, `setPosition()`, ... removed the orbit).
+
+#### `setOrbitAngle(a)`
+
+Sets the orbit angle in radians. The camera moves on the next advance. Every other orbit option is kept, `autoRotate` included.
+
+The angle is not normalised: a negative angle, or one above `2π`, is kept (the position is periodic). It is stored as an f32, so it reads back rounded. On a camera that does not orbit, `setOrbitAngle()` logs a warning and changes nothing.
 
 #### `lookAt(target)`
 
 Orient the camera toward an entity or point each frame.
+
+An entity is read through its 3D transform, never its `Camera`: any actor with a transform works, even one spawned in the same frame. A path waypoint `lookAt` entity is read the same way. When the target is lost (destroyed, recycled slot, no 3D transform, or a pooled actor its pool released), the camera keeps its last rotation. Nothing is thrown: [`camera3d:look-at-lost`](#camera3d-look-at-lost) fires once, and a target with no 3D transform also logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once. A pooled target gives no log: the camera turns toward it again once the pool acquires it.
 
 #### `setRotation(x, y, z)`
 
@@ -153,6 +182,30 @@ const handle = service.getCamera3dHandle(opts?)
 ```
 
 `getCamera3dHandle(opts?)` accepts the same options as `use3DCamera()` and returns a `Camera3DHandle | null`. Returns `null` (and logs a warning) if the viewport is not found. Unlike `use3DCamera()`, no cleanup is registered — you own the entity lifecycle.
+
+---
+
+## Hooks
+
+`Camera3DHooks` lists the runtime hooks of `@gwenjs/camera3d`. Importing the package types them on `engine.hooks`.
+
+### `camera3d:look-at-lost`
+
+Fired after the look-at frame when a camera loses the entity it looks at (`lookAt`, `firstPerson` or a path waypoint `lookAt`). The camera keeps its last rotation.
+
+```ts
+engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
+  // reason: 'destroyed' | 'no-transform' | 'dormant'
+})
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `cameraId` | `EntityId` | The camera that lost its target |
+| `targetId` | `EntityId` | The entity it looked at |
+| `reason` | `"destroyed" \| "no-transform" \| "dormant"` | `"destroyed"`: the entity was destroyed or its slot recycled. `"no-transform"`: the entity is alive with no 3D transform; `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` is also logged once. `"dormant"`: the entity is a pooled actor its pool released; nothing is logged, and the camera turns toward it again once the pool acquires it. A pooled actor needs at least one component row for the pool to mark it dormant. |
+
+It fires once per camera and target. A camera that holds a `lookAt` and a path waypoint `lookAt` tells each of them. It fires again after the camera looked at something else and came back, or for a new target lost later. It also fires again when the pool acquires the same pooled actor and releases it again. A target spawned in the same frame is not lost.
 
 ---
 

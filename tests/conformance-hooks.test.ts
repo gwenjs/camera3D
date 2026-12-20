@@ -10,10 +10,12 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
-import { GwenPluginDependencyError, unpackEntityId } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { GwenPluginDependencyError } from "#gwen/core";
+import { unpackEntityId } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";
+import { defineSystem, onBeforeUpdate, useQuery } from "#gwen/system";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import {
   Camera3DExtensionSystem,
@@ -24,6 +26,8 @@ import {
   use3DCamera,
 } from "../src/index.js";
 import { NO_TARGET } from "../src/components.js";
+import { quatFromEuler } from "@gwenjs/math";
+import { installTargets, targetAt } from "./support/cameras.js";
 
 const engines: GwenEngine[] = [];
 
@@ -43,10 +47,16 @@ async function makeEngine(maxEntities = 100): Promise<GwenEngine> {
 async function makePluginEngine(): Promise<GwenEngine> {
   const engine = await makeEngine();
   await engine.use(RenderHostPlugin());
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   await engine.use(CameraCorePlugin());
   expect(await rejection(engine.use(Camera3DPlugin()))).toBeUndefined();
   return engine;
+}
+
+/** Advances `frames` steps of 1/60 s. */
+async function advance(engine: GwenEngine, frames: number): Promise<void> {
+  for (let frame = 0; frame < frames; frame += 1) {
+    await engine.advance(1 / 60);
+  }
 }
 
 /** Resolves to the rejection of `promise`, or `undefined` when it resolves. */
@@ -124,16 +134,42 @@ function angleOf(engine: GwenEngine, id: EntityId): number | undefined {
   return engine.getComponent(id, OrbitBehavior)?.angle;
 }
 
-/** A look-at toward `target`, or toward the fixed point `(0, 0, fixedZ)` when `target` is omitted. */
-function addLookAt(engine: GwenEngine, camera: EntityId, target?: EntityId, fixedZ = 0): void {
+/** A look-at toward `target`, or toward the fixed point `fixed` when `target` is omitted. */
+function addLookAt(
+  engine: GwenEngine,
+  camera: EntityId,
+  target?: EntityId,
+  fixed = { x: 0, y: 0, z: 0 },
+): void {
   engine.addComponent(camera, LookAtTarget, {
     entityId: target === undefined ? NO_TARGET : unpackEntityId(target),
-    fixedX: 0,
-    fixedY: 0,
-    fixedZ,
+    fixedX: fixed.x,
+    fixedY: fixed.y,
+    fixedZ: fixed.z,
     syncRotation: 0,
   });
 }
+
+/** Turns `camera` to (0.1, 0.2, 0.3), so a look-at that resets the rotation is seen. */
+function turn(engine: GwenEngine, camera: EntityId): void {
+  engine.addComponent(camera, Camera, {
+    ...engine.getComponent(camera, Camera)!,
+    rotX: 0.1,
+    rotY: 0.2,
+    rotZ: 0.3,
+  });
+}
+
+/** Pitch, yaw and roll of `camera`, each to 5 decimals. */
+function expectRotation(engine: GwenEngine, camera: EntityId, [x, y, z]: number[]): void {
+  const { rotX, rotY, rotZ } = engine.getComponent(camera, Camera)!;
+  expect(rotX).toBeCloseTo(x!, 5);
+  expect(rotY).toBeCloseTo(y!, 5);
+  expect(rotZ).toBeCloseTo(z!, 5);
+}
+
+/** Up and to the right of a camera at the origin: pitch pi / 4, yaw -pi / 2, the roll is kept. */
+const FACING_UP_RIGHT = [Math.PI / 4, -Math.PI / 2, 0.3];
 
 const FOV_PATH: CameraWaypoint[] = [{ position: { x: 0, y: 0, z: 0 }, duration: 2, fov: 1.2 }];
 
@@ -205,56 +241,58 @@ describe("Camera3DExtensionSystem on the hook-only core: orbit", () => {
 });
 
 describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () => {
-  it("look-at a fixed point behind the camera sets rotY to pi", async () => {
+  it("look-at a fixed point to the left of and above the camera turns it to rotY pi / 2 and rotX pi / 4", async () => {
     const engine = await makeEngine();
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const camera = addCamera(engine);
-    addLookAt(engine, camera, undefined, -10);
+    addLookAt(engine, camera, undefined, { x: -10, y: 10, z: 0 });
 
     await engine.advance(1 / 60);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI, 6);
+    const { rotX, rotY } = engine.getComponent(camera, Camera)!;
+    expect(rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotX).toBeCloseTo(Math.PI / 4, 6);
   });
 
-  it("look-at an entity uses the Camera position of its target", async () => {
+  it("look-at an entity uses the 3D transform of its target", async () => {
     const engine = await makeEngine();
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
+    await installTargets(engine);
     const camera = addCamera(engine);
-    const target = addCamera(engine, { x: 10, y: 0, z: 0 });
+    turn(engine, camera);
+    const target = targetAt(engine, { x: 10, y: 10, z: 0 });
     addLookAt(engine, camera, target);
 
-    await engine.advance(1 / 60);
+    await advance(engine, 3);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expectRotation(engine, camera, FACING_UP_RIGHT);
   });
 
   it("a destroyed look-at target leaves the rotation unchanged and emits no event", async () => {
     const engine = await makeEngine();
     const events = watchEvents(engine);
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
+    await installTargets(engine);
     const camera = addCamera(engine);
-    const target = addCamera(engine, { x: 10, y: 0, z: 0 });
+    turn(engine, camera);
+    const target = targetAt(engine, { x: 10, y: 10, z: 0 });
     addLookAt(engine, camera, target);
-    await engine.advance(1 / 60);
+    await advance(engine, 3);
     engine.destroyEntity(target);
 
     await engine.advance(1 / 60);
 
-    expect(engine.getComponent(camera, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expectRotation(engine, camera, FACING_UP_RIGHT);
     expect(failures(events)).toEqual([]);
   });
 
-  it("first-person look-at copies the rotation of its target", async () => {
+  it("first-person look-at copies the rotation of the 3D transform of its target", async () => {
     const engine = await makeEngine();
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
+    await installTargets(engine);
     const camera = addCamera(engine);
-    const target = addCamera(engine);
-    engine.addComponent(target, Camera, {
-      ...engine.getComponent(target, Camera)!,
-      rotX: 0.25,
-      rotY: 0.5,
-      rotZ: 0.75,
-    });
+    turn(engine, camera);
+    const target = targetAt(engine, { x: 0, y: 0, z: 0 }, quatFromEuler(0.25, 0.5, 0.75));
     engine.addComponent(camera, LookAtTarget, {
       entityId: unpackEntityId(target),
       fixedX: 0,
@@ -263,10 +301,9 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
       syncRotation: 1,
     });
 
-    await engine.advance(1 / 60);
+    await advance(engine, 3);
 
-    const { rotX, rotY, rotZ } = engine.getComponent(camera, Camera)!;
-    expect([rotX, rotY, rotZ]).toEqual([0.25, 0.5, 0.75]);
+    expectRotation(engine, camera, [0.25, 0.5, 0.75]);
   });
 
   it("a path waypoint with fov 1.2 sets Camera.fov to 1.2", async () => {
@@ -287,9 +324,10 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     const events = watchEvents(engine);
     expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
     const orbit = addOrbit(engine, Math.PI);
+    await installTargets(engine);
     const lookAt = addCamera(engine);
-    addLookAt(engine, lookAt, undefined, -10);
-    const target = addCamera(engine, { x: 10, y: 0, z: 0 });
+    addLookAt(engine, lookAt, undefined, { x: 0, y: 0, z: -10 });
+    const target = targetAt(engine, { x: 10, y: 0, z: 0 });
     const follower = addCamera(engine);
     addLookAt(engine, follower, target);
     const path = addCamera(engine);
@@ -300,7 +338,7 @@ describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () =
     await engine.advance(1 / 60);
 
     expect(angleOf(engine, orbit)).toBeCloseTo((3 * Math.PI) / 60, 6);
-    expect(engine.getComponent(follower, Camera)?.rotY).toBeCloseTo(Math.PI / 2, 6);
+    expect(engine.getComponent(follower, Camera)?.rotY).toBeCloseTo(-Math.PI / 2, 6);
     expect(events.filter((event) => event.code === "CORE:QUERY_PER_ENTITY_PATH")).toEqual([]);
   });
 
@@ -372,6 +410,7 @@ describe("Camera3DPlugin on the hook-only core", () => {
 describe("camera3D on the camera-core per-engine verbs", () => {
   async function makeHandleEngine(): Promise<{ engine: GwenEngine; id: EntityId }> {
     const engine = await makePluginEngine();
+    await installTargets(engine);
     const id = addCamera(engine);
     return { engine, id };
   }
@@ -394,7 +433,7 @@ describe("camera3D on the camera-core per-engine verbs", () => {
     const dropped: Array<unknown> = [];
 
     for (const act of [
-      () => handle.follow(engine.createEntity()),
+      () => handle.follow(targetAt(engine, { x: 0, y: 0, z: 0 })),
       () => handle.setPosition(1, 2, 3),
       () => handle.orbit({ target: { x: 0, y: 0, z: 0 }, radius: 1, speed: 1, elevation: 0 }),
     ]) {

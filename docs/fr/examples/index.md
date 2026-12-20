@@ -14,6 +14,16 @@ defineSystem('ShowcaseCamera', () => {
     speed: 0.4,
     elevation: Math.PI / 8,
     autoRotate: true,
+    angle: Math.PI / 2, // départ côté +X de la cible
+  })
+
+  // Glisser à la souris : tourne l'orbite selon le déplacement horizontal du pointeur
+  const canvas = document.querySelector('canvas')!
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons !== 1) return
+    const a = cam.getOrbitAngle()
+    if (a === undefined) return
+    cam.setOrbitAngle(a + e.movementX * 0.01)
   })
 })
 ```
@@ -42,8 +52,9 @@ import { use3DCamera } from '@gwenjs/camera3d'
 defineSystem('ThirdPersonCamera', () => {
   const cam = use3DCamera({ viewport: 'main' })
 
+  // L'avant est -Z, donc z: 6 est derrière le joueur. Le décalage tourne avec lui.
   cam.followThirdPerson(playerId, {
-    offset: { x: 0, y: 3, z: -6 },
+    offset: { x: 0, y: 3, z: 6 },
     lookAt: playerId,
     lerp: 0.08,
   })
@@ -82,7 +93,8 @@ defineSystem('CinematicCamera', () => {
 
 ```ts
 // Dans un gestionnaire de collision ou un système
-cam.shake(0.6, { decay: 0.7, maxAngle: 15 })
+// maxAngle est en radians : 0,05 rad vaut environ 3°
+cam.shake(0.6, { decay: 0.7, maxAngle: 0.05 })
 
 // Shake léger pour des effets ambiants
 cam.shake(0.2)

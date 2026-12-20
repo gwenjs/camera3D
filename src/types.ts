@@ -4,8 +4,14 @@
  */
 
 import type { Vec3 } from "@gwenjs/math";
-import type { EntityId } from "@gwenjs/core";
-import type { CameraWaypoint, PathOpts } from "@gwenjs/camera-core";
+import type { EntityId } from "@gwenjs/schema";
+import type {
+  CameraClock,
+  CameraWaypoint,
+  FollowOffsetSpace,
+  PathOpts,
+  ShakeOpts,
+} from "@gwenjs/camera-core";
 
 /** Box bounds in world coordinates. */
 export interface Box {
@@ -44,6 +50,12 @@ export interface Use3DCameraOpts {
     /** Far clipping plane. @default 1000 (perspective) or 1 (orthographic) */
     far?: number;
   };
+  /**
+   * `"sim"` (default): orbit, follow, path and shake stop while the game is held (a modal overlay)
+   * and slow down with `timeScale`. `"real"`: they keep running on real time (a menu camera).
+   * In dev, any other value throws `CAMERA:INVALID_CLOCK` before the camera is made.
+   */
+  clock?: CameraClock;
 }
 
 /**
@@ -55,13 +67,27 @@ export interface Camera3DHandle {
   // ── Shared behaviours (same surface as Camera2DHandle) ────────────────────
 
   /**
-   * Follow an entity. Removes any active CameraPath.
+   * Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera`
+   * on the target is not read. Removes any active CameraPath, look-at and orbit.
    *
-   * @param targetId - Entity to follow.
-   * @param opts.lerp   - Smoothing factor 0–1. 1 = instant. @default 0.1
-   * @param opts.offset - World-space offset applied after following.
+   * @param targetId - Entity to follow. It must be alive and hold a 3D transform.
+   * @param opts.lerp   - Share of the distance covered per 1/60 s, 0 to 1. 1 = instant. @default 0.1
+   * @param opts.offset - Distance kept from the target, in world units. @default { x:0, y:0, z:0 }
+   * @param opts.offsetSpace - `"world"` keeps the offset on the world axes. `"heading"` turns it
+   *   with the yaw of the target (forward is -Z, so `z: 6` is 6 units behind it). @default "world"
+   * @throws {CameraFollowTargetDeadError} `CAMERA:FOLLOW_TARGET_DEAD` for a destroyed target.
+   * @throws {CameraFollowTargetNoTransformError} `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` for a target
+   *   with no 3D transform.
+   * @throws {CameraFollowTargetDormantError} `CAMERA:FOLLOW_TARGET_DORMANT` for a pooled actor its
+   *   pool released (a released target with no 3D transform gets
+   *   `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first).
+   * @throws {CameraInvalidFollowOptionsError} `CAMERA:INVALID_FOLLOW_OPTIONS` for an option out of
+   *   range, for example a `lerp` above 1. Nothing changes when it throws.
    */
-  follow(targetId: EntityId, opts?: { lerp?: number; offset?: Vec3 }): void;
+  follow(
+    targetId: EntityId,
+    opts?: { lerp?: number; offset?: Vec3; offsetSpace?: FollowOffsetSpace },
+  ): void;
 
   /**
    * Move the camera to an absolute world position immediately.
@@ -98,13 +124,20 @@ export interface Camera3DHandle {
   setViewport(viewportId: string): void;
 
   /**
-   * Add screen shake trauma.
+   * Add screen shake trauma. A perspective camera turns about its own axes: a real rotation,
+   * whatever way the camera faces. An orthographic camera moves and turns only on roll.
    *
-   * @param intensity - Trauma amount in the `[0, 1]` range. Values accumulate up to 1.
-   * @param opts.decay    - Per-frame decay multiplier. @default 0.8
-   * @param opts.maxAngle - Maximum shake angle in degrees applied to both axes. @default 10
+   * @param intensity - Trauma to add, 0 or more. The total is capped at 1.
+   * @param opts.decay     - Trauma lost per second, above 0. @default 1 (a full shake lasts 1 s)
+   * @param opts.maxAngle  - Peak turn in radians, 0 to PI. A number sets pitch, yaw and roll; an
+   *   object sets each one, an omitted axis is 0. An orthographic camera applies only roll.
+   *   @default 0.03 on every axis (perspective), 0 (orthographic)
+   * @param opts.maxOffset - Peak move along the camera right and up axes. Perspective: world units.
+   *   Orthographic: screen pixels. @default 0 (perspective), 20 (orthographic)
+   * @throws {CameraInvalidShakeOptionsError} `CAMERA:INVALID_SHAKE_OPTIONS` when `intensity` or an
+   *   option is out of range, for example a `maxAngle` in degrees. Nothing is stored.
    */
-  shake(intensity: number, opts?: { decay?: number; maxAngle?: number }): void;
+  shake(intensity: number, opts?: ShakeOpts): void;
 
   /** Enable rendering of this camera. */
   activate(): void;
@@ -114,25 +147,38 @@ export interface Camera3DHandle {
   // ── 3D-specific behaviours ────────────────────────────────────────────────
 
   /**
-   * Third-person follow: camera orbits behind the target at a fixed offset,
-   * optionally looking at an entity or point.
+   * Third-person follow: the camera stays at `offset` from the target. By default the offset is in
+   * the heading space of the target, so the camera stays behind it and turns with it. Optionally
+   * looks at an entity or point. Throws like `follow`.
    *
    * @param targetId - Entity to follow from a third-person offset.
-   * @param opts.offset  - Camera offset from the target. @default { x:0, y:3, z:-6 }
+   * @param opts.offset  - Camera offset from the target. In the heading space (the default),
+   *   forward is -Z, so `z: 6` is behind it.
+   *   @default { x:0, y:3, z:6 }
+   * @param opts.offsetSpace - `"heading"` turns the offset with the target. `"world"` keeps it
+   *   on the world axes. @default "heading"
    * @param opts.lookAt  - Entity id or world position to orient toward.
-   * @param opts.lerp    - Smoothing factor. @default 0.08
+   * @param opts.lerp    - Share of the distance covered per 1/60 s, 0 to 1. @default 0.08
    */
   followThirdPerson(
     targetId: EntityId,
-    opts?: { offset?: Vec3; lookAt?: EntityId | Vec3; lerp?: number },
+    opts?: {
+      offset?: Vec3;
+      offsetSpace?: FollowOffsetSpace;
+      lookAt?: EntityId | Vec3;
+      lerp?: number;
+    },
   ): void;
 
   /**
-   * First-person: camera is attached to `targetId` at `eyeOffset`,
-   * copying the entity's rotation.
+   * First-person: camera is attached to `targetId` at `eyeOffset`, copying the pitch, yaw and
+   * roll of its 3D transform (never its `Camera`) every frame. Throws like `follow`. A target lost
+   * later (destroyed, recycled slot, no 3D transform, or a pooled target its pool released) keeps
+   * the last rotation and fires `camera3d:look-at-lost` once, like `lookAt`.
    *
    * @param targetId - Entity whose transform drives the camera.
-   * @param opts.eyeOffset - Eye position relative to entity origin. @default { x:0, y:1.7, z:0 }
+   * @param opts.eyeOffset - Eye position in the heading space of the target (it turns with the
+   *   target yaw). @default { x:0, y:1.7, z:0 }
    */
   firstPerson(targetId: EntityId, opts?: { eyeOffset?: Vec3 }): void;
 
@@ -144,6 +190,10 @@ export interface Camera3DHandle {
    * @param opts.speed      - Rotation speed in radians/second.
    * @param opts.elevation  - Vertical angle in radians (0 = equator, Math.PI/2 = top).
    * @param opts.autoRotate - Continuously rotate. @default false
+   * @param opts.angle      - Starting angle in radians. Angle 0 is on the +Z side of the target and
+   *   `Math.PI / 2` on the +X side. Omitted: an already orbiting camera keeps its current angle,
+   *   any other camera starts at 0. An explicit 0 is honoured. The angle is not normalised (stored as an f32,
+   *   so it reads back rounded).
    */
   orbit(opts: {
     target: Vec3;
@@ -151,10 +201,37 @@ export interface Camera3DHandle {
     speed: number;
     elevation: number;
     autoRotate?: boolean;
+    angle?: number;
   }): void;
 
   /**
+   * Read the current orbit angle.
+   *
+   * @returns The angle in radians, or `undefined` when the camera does not orbit.
+   */
+  getOrbitAngle(): number | undefined;
+
+  /**
+   * Set the orbit angle, for instance to follow a mouse drag. The position follows on the next
+   * advance. Every other orbit field is kept, `autoRotate` included.
+   *
+   * The angle is not normalised: a negative value or one above `2 * Math.PI` is kept (the
+   * position is periodic). It is stored as an f32, so it reads back rounded.
+   * On a camera that does not orbit, logs a warning and changes nothing.
+   *
+   * @param angle - New angle in radians.
+   */
+  setOrbitAngle(angle: number): void;
+
+  /**
    * Look at an entity or world position each frame.
+   *
+   * An entity is read through its 3D transform, never its `Camera`: any actor with a transform
+   * works, even one spawned in the same frame. When the entity is lost (destroyed, recycled slot,
+   * no 3D transform, or a pooled target its pool released) the camera keeps its last rotation;
+   * nothing is thrown. The hook `camera3d:look-at-lost` fires once per camera and target, again if
+   * the camera looks away and back, or after the pool acquired a released target and released it
+   * again. No 3D transform also logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once.
    *
    * Adds `LookAtTarget` component.
    * @param target - Entity id or world-space position to face.
@@ -210,8 +287,13 @@ export interface Camera3dService {
   /**
    * Create a new 3D camera handle.
    *
+   * The camera belongs to the scope current at the call (scene factory, `onEnter`, actor, system)
+   * and is destroyed with it, like `use3DCamera`. Called outside any scope, it lives until the
+   * engine stops.
+   *
    * @param opts - Configuration options for the camera.
    * @returns The camera handle, or null if creation failed.
+   * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
    */
   getCamera3dHandle(opts?: Use3DCameraOpts): Camera3DHandle | null;
 }

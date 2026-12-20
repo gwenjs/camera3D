@@ -7,18 +7,19 @@
  * @example
  * ```ts
  * const cam = use3DCamera({ projection: { type: 'perspective', fov: Math.PI / 3 } })
- * cam.followThirdPerson(playerId, { offset: { x: 0, y: 3, z: -6 } })
+ * cam.followThirdPerson(playerId, { offset: { x: 0, y: 3, z: 6 } }) // behind a player that faces -Z
  * ```
  */
 
-import { useEngine, onCleanup } from "@gwenjs/core";
-import { useService } from "@gwenjs/core/system";
+import { useEngine, onCleanup } from "#gwen/core";
+import { useService } from "#gwen/system";
 import {
   Camera,
   CameraErrorCodes,
   CameraViewportNotFoundError,
   setCameraViewport,
 } from "@gwenjs/camera-core";
+import { applyClockOption, assertClockOption } from "./clock.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
 import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
 
@@ -31,6 +32,7 @@ import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
  * @param opts - Initial viewport, projection, priority, and position settings.
  * @returns A `Camera3DHandle` used to control the created camera entity.
  * @throws {CameraViewportNotFoundError} if the viewport is not registered.
+ * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
  */
 export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
   const engine = useEngine();
@@ -46,8 +48,14 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
 
   const proj = opts.projection;
   const isPerspective = proj?.type !== "orthographic";
+  if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+    assertClockOption(opts.clock, "use3DCamera");
 
   const id = engine.createEntity();
+  // Registered before anything is written: a failure below leaves no camera behind.
+  onCleanup(() => {
+    engine.destroyEntity(id);
+  });
 
   engine.addComponent(id, Camera, {
     active: 1,
@@ -66,10 +74,7 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
   });
 
   setCameraViewport(engine, id, viewportId);
-
-  onCleanup(() => {
-    engine.destroyEntity(id);
-  });
+  applyClockOption(engine, id, opts.clock);
 
   return createCamera3DHandle(id, engine, engine.logger.child("camera3d:handle"));
 }

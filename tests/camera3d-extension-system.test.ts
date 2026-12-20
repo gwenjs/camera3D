@@ -1,7 +1,7 @@
 // tests/camera3d-extension-system.test.ts
 import { describe, it, expect, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, CameraPath, setCameraPath, setCameraViewport } from "@gwenjs/camera-core";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "../src/components.js";
@@ -18,7 +18,6 @@ async function setup() {
     const engine = await createEngine({ maxEntities: 100 });
     engines.push(engine);
     await engine.use(RenderHostPlugin());
-    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraCorePlugin());
     await engine.use(Camera3DPlugin());
     return engine;
@@ -84,7 +83,7 @@ describe("Camera3DExtensionSystem — look-at (fixed point)", () => {
         const camId = engine.createEntity();
         engine.addComponent(camId, Camera, {
             active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 10, rotX: 0, rotY: 0, rotZ: 0,
+            x: 10, y: 10, z: 0, rotX: 0, rotY: 0, rotZ: 0,
             zoom: 1, fov: Math.PI / 3, near: 0.1, far: 1000,
         });
         engine.addComponent(camId, LookAtTarget, {
@@ -96,8 +95,11 @@ describe("Camera3DExtensionSystem — look-at (fixed point)", () => {
 
         await engine.advance(1 / 60);
 
-        // Camera at (0,0,10) looking at (0,0,0) — should be rotY ≈ Math.PI (180°)
-        expect(engine.getComponent(camId, Camera)?.rotY).toBeCloseTo(Math.PI);
+        // Camera at (10,10,0) looking at (0,0,0): direction (-1,-1,0)/sqrt(2).
+        // rotY = atan2(1/sqrt(2), 0) = PI/2 and rotX = asin(-1/sqrt(2)) = -PI/4, both off the start value 0.
+        const camera = engine.getComponent(camId, Camera);
+        expect(camera?.rotY).toBeCloseTo(Math.PI / 2);
+        expect(camera?.rotX).toBeCloseTo(-Math.PI / 4);
     });
 });
 
@@ -129,11 +131,11 @@ describe("Camera3DExtensionSystem — path look-at", () => {
         const camId = engine.createEntity();
         engine.addComponent(camId, Camera, {
             active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 10, rotX: 0, rotY: 0, rotZ: 0,
+            x: 10, y: 10, z: 0, rotX: 0, rotY: 0, rotZ: 0,
             zoom: 1, fov: Math.PI / 3, near: 0.1, far: 1000,
         });
         const waypoints: CameraWaypoint[] = [
-            { position: { x: 0, y: 0, z: 10 }, duration: 2, lookAt: { x: 0, y: 0, z: 0 } },
+            { position: { x: 10, y: 10, z: 0 }, duration: 2, lookAt: { x: 0, y: 0, z: 0 } },
         ];
         setCameraPath(engine, camId, { waypoints, opts: {}, elapsed: 0 });
         engine.addComponent(camId, CameraPath, { index: 0, progress: 0 });
@@ -141,7 +143,9 @@ describe("Camera3DExtensionSystem — path look-at", () => {
 
         await engine.advance(1 / 60);
 
-        // Camera at (0,0,10) looking at (0,0,0) → rotY ≈ Math.PI
-        expect(engine.getComponent(camId, Camera)?.rotY).toBeCloseTo(Math.PI);
+        // Camera at (10,10,0) looking at (0,0,0): rotY = PI/2, rotX = -PI/4 (the start value is 0)
+        const camera = engine.getComponent(camId, Camera);
+        expect(camera?.rotY).toBeCloseTo(Math.PI / 2);
+        expect(camera?.rotX).toBeCloseTo(-Math.PI / 4);
     });
 });

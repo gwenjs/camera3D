@@ -2,7 +2,8 @@
  * Build-time GWEN module for @gwenjs/camera3d.
  *
  * Add to gwen.config.ts:
- *   modules: [['@gwenjs/camera3d', { layers: { main: { order: 0 } } }]]
+ *   import camera3d from '@gwenjs/camera3d/module'
+ *   modules: [camera3d({ layers: { main: { order: 0 } } })]
  *
  * IMPORTANT: Never import from './index.js' here — always import from './plugin.js'.
  */
@@ -18,6 +19,24 @@ export default defineGwenModule<Camera3dOptions>({
   defaults: {
     layers: { main: { order: 0 } },
   },
+  // `cameraRealClock` belongs to the camera-core module (its flag). This module only adds the
+  // calls of this package that put a camera on real time. The service method
+  // `getCamera3dHandle` is not an export: the build cannot see it, and the feature stays on
+  // wherever a modal overlay can exist (`sceneStack`).
+  features: [
+    {
+      name: "cameraRealClock",
+      uses: [
+        {
+          call: "use3DCamera",
+          from: "@gwenjs/camera3d",
+          option: "clock",
+          value: "real",
+          what: 'clock: "real"',
+        },
+      ],
+    },
+  ],
   async setup(options, kit) {
     kit.addPlugin({
       src: "@gwenjs/camera3d",

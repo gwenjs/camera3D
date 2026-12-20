@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Camera, CameraCorePlugin, FollowTarget, setCameraViewport } from "@gwenjs/camera-core";
-import { unpackEntityId } from "@gwenjs/core";
-import type { EntityId, GwenEngine } from "@gwenjs/core";
+import { unpackEntityId } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import { defineActor, definePrefab, useTransform3D } from "#gwen/actor";
 import { createEngine } from "@gwenjs/core/node";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DPlugin, createCamera3DHandle } from "../src/index.js";
 
 const engines: GwenEngine[] = [];
+
+/** A followed entity: its 3D transform is set to the spawn position. */
+const Target = defineActor(
+  "camera3d-follow-target",
+  definePrefab([]),
+  (at: { x: number; y: number; z: number }) => {
+    useTransform3D().setPosition(at.x, at.y, at.z);
+  },
+);
 
 afterEach(async () => {
   while (engines.length > 0) {
@@ -19,9 +30,9 @@ async function makePluginEngine(maxEntities = 100): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
-  engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
   await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
+  await engine.use(Target._plugin);
   return engine;
 }
 
@@ -43,6 +54,11 @@ function addCamera(engine: GwenEngine, at = { x: 0, y: 0, z: 0 }): EntityId {
     far: 1000,
   });
   return id;
+}
+
+/** A followed entity at `at`: it holds a 3D transform and no `Camera`. */
+function addTarget(engine: GwenEngine, at = { x: 0, y: 0, z: 0 }): EntityId {
+  return engine.run(() => Target._plugin.spawn(at));
 }
 
 /** A camera that camera-core moves: only a camera with a viewport is followed. */
@@ -70,6 +86,15 @@ function moveCameraTo(engine: GwenEngine, id: EntityId, x: number): void {
   engine.addComponent(id, Camera, { ...camera, x });
 }
 
+/** Frames a follow needs to reach its target: a hand-added follow reads from the second frame. */
+const FRAMES = 5;
+
+async function settle(engine: GwenEngine): Promise<void> {
+  for (let frame = 0; frame < FRAMES; frame += 1) {
+    await engine.advance(1 / 60);
+  }
+}
+
 /** A target at (10, 0, 0), seen from a camera at the origin. */
 const TARGET_AT = { x: 10, y: 0, z: 0 };
 
@@ -77,7 +102,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("follow(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).follow(target);
@@ -88,7 +113,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("followThirdPerson(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).followThirdPerson(target);
@@ -99,7 +124,7 @@ describe("follow handle verbs store the target as an entity reference", () => {
   it("firstPerson(target) stores FollowTarget.entityId as the entity reference of the target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
 
     handleOf(engine, camera).firstPerson(target);
@@ -109,26 +134,26 @@ describe("follow handle verbs store the target as an entity reference", () => {
 });
 
 describe("follow handle verbs move the camera onto the target through camera-core", () => {
-  it("follow(target, { lerp: 1 }) moves the camera onto the Camera position of its target", async () => {
+  it("follow(target, { lerp: 1 }) moves the camera onto the 3D transform position of its target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(target, { lerp: 1 });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
   });
 
   it("follow(target) follows the first entity ever created (index 0, generation 0)", async () => {
     const engine = await makePluginEngine();
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(target).toBe(0n);
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(target, { lerp: 1 });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
   });
@@ -136,11 +161,11 @@ describe("follow handle verbs move the camera onto the target through camera-cor
   it("followThirdPerson(target, { lerp: 1, offset }) places the camera at the target plus the offset", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
     handleOf(engine, camera).followThirdPerson(target, { lerp: 1, offset: { x: 1, y: 4, z: -8 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([11, 4, -8]);
   });
@@ -148,11 +173,11 @@ describe("follow handle verbs move the camera onto the target through camera-cor
   it("firstPerson(target) places the camera at the target plus the eye offset", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
     handleOf(engine, camera).firstPerson(target, { eyeOffset: { x: 0, y: 2, z: 0 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 2, 0]);
   });
@@ -161,24 +186,24 @@ describe("follow handle verbs move the camera onto the target through camera-cor
     const engine = await makePluginEngine();
     const filler = addCamera(engine);
     engine.destroyEntity(filler);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(unpackEntityId(target).generation).toBe(1);
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(target, { lerp: 1 });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
   });
 
   it("followThirdPerson(target) follows the first entity ever created (index 0, generation 0)", async () => {
     const engine = await makePluginEngine();
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(target).toBe(0n);
     const camera = addFollower(engine);
     handleOf(engine, camera).followThirdPerson(target, { lerp: 1, offset: { x: 1, y: 4, z: -8 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([11, 4, -8]);
   });
@@ -187,24 +212,24 @@ describe("follow handle verbs move the camera onto the target through camera-cor
     const engine = await makePluginEngine();
     const filler = addCamera(engine);
     engine.destroyEntity(filler);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(unpackEntityId(target).generation).toBe(1);
     const camera = addFollower(engine);
     handleOf(engine, camera).followThirdPerson(target, { lerp: 1, offset: { x: 1, y: 4, z: -8 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([11, 4, -8]);
   });
 
   it("firstPerson(target) follows the first entity ever created (index 0, generation 0)", async () => {
     const engine = await makePluginEngine();
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(target).toBe(0n);
     const camera = addFollower(engine);
     handleOf(engine, camera).firstPerson(target, { eyeOffset: { x: 0, y: 2, z: 0 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 2, 0]);
   });
@@ -213,27 +238,27 @@ describe("follow handle verbs move the camera onto the target through camera-cor
     const engine = await makePluginEngine();
     const filler = addCamera(engine);
     engine.destroyEntity(filler);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     expect(unpackEntityId(target).generation).toBe(1);
     const camera = addFollower(engine);
     handleOf(engine, camera).firstPerson(target, { eyeOffset: { x: 0, y: 2, z: 0 } });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([10, 2, 0]);
   });
 
-  it("100 cameras follow one target in the same frame", async () => {
+  it("100 cameras follow one target", async () => {
     const engine = await makePluginEngine(256);
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const cameras = Array.from({ length: 100 }, () => {
       const camera = addFollower(engine);
       handleOf(engine, camera).follow(target, { lerp: 1 });
       return camera;
     });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     const off = cameras.filter((id) => positionOf(engine, id)[0] !== 10);
     expect(off).toEqual([]);
@@ -244,10 +269,10 @@ describe("follow handle verbs: targets that are gone", () => {
   it("a destroyed target is no longer followed", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(target, { lerp: 1 });
-    await engine.advance(1 / 60);
+    await settle(engine);
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
     engine.destroyEntity(target);
     moveCameraTo(engine, camera, 5);
@@ -260,13 +285,13 @@ describe("follow handle verbs: targets that are gone", () => {
   it("a followed target whose slot was recycled is not followed", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const target = addCamera(engine, TARGET_AT);
+    const target = addTarget(engine, TARGET_AT);
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(target, { lerp: 1 });
-    await engine.advance(1 / 60);
+    await settle(engine);
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
     engine.destroyEntity(target);
-    const reused = addCamera(engine, { x: 0, y: 0, z: -10 });
+    const reused = addTarget(engine, { x: 0, y: 0, z: -10 });
     expect(unpackEntityId(reused).index).toBe(unpackEntityId(target).index);
     expect(unpackEntityId(reused).generation).not.toBe(unpackEntityId(target).generation);
 
@@ -282,16 +307,16 @@ describe("follow handle verbs: two engines and re-entry", () => {
     const engineB = await makePluginEngine();
     addCamera(engineA);
     addCamera(engineB);
-    const ta = addCamera(engineA, TARGET_AT);
-    const tb = addCamera(engineB, { x: 0, y: 0, z: -10 });
+    const ta = addTarget(engineA, TARGET_AT);
+    const tb = addTarget(engineB, { x: 0, y: 0, z: -10 });
     expect(ta).toBe(tb);
     const a = addFollower(engineA);
     const b = addFollower(engineB);
     handleOf(engineA, a).follow(ta, { lerp: 1 });
     handleOf(engineB, b).follow(tb, { lerp: 1 });
 
-    await engineA.advance(1 / 60);
-    await engineB.advance(1 / 60);
+    await settle(engineA);
+    await settle(engineB);
 
     expect(positionOf(engineA, a)).toEqual([10, 0, 0]);
     expect(positionOf(engineB, b)).toEqual([0, 0, -10]);
@@ -300,15 +325,15 @@ describe("follow handle verbs: two engines and re-entry", () => {
   it("follow(target) after follow(other) switches to the new target", async () => {
     const engine = await makePluginEngine();
     addCamera(engine);
-    const first = addCamera(engine, TARGET_AT);
-    const second = addCamera(engine, { x: 0, y: 0, z: -10 });
+    const first = addTarget(engine, TARGET_AT);
+    const second = addTarget(engine, { x: 0, y: 0, z: -10 });
     const camera = addFollower(engine);
     handleOf(engine, camera).follow(first, { lerp: 1 });
-    await engine.advance(1 / 60);
+    await settle(engine);
     expect(positionOf(engine, camera)).toEqual([10, 0, 0]);
     handleOf(engine, camera).follow(second, { lerp: 1 });
 
-    await engine.advance(1 / 60);
+    await settle(engine);
 
     expect(positionOf(engine, camera)).toEqual([0, 0, -10]);
   });
