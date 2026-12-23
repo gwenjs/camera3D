@@ -8,8 +8,7 @@
 
 import { featureDisabled, getCurrentScope } from "@gwenjs/kit";
 import { CameraInvalidClockError, setCameraClock, type CameraClock } from "@gwenjs/camera-core";
-import type { GwenEngine } from "#gwen/core";
-import type { EntityId } from "@gwenjs/schema";
+import type { EntityId, GwenPluginEngine } from "@gwenjs/schema";
 
 /**
  * Dev only: a `clock` that is not `"sim"`, `"real"` or omitted, or `"real"` in a build without the
@@ -38,7 +37,7 @@ function realClockOn(): boolean {
  * feature `cameraRealClock` off, an omitted `clock` stores nothing.
  */
 export function applyClockOption(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   id: EntityId,
   clock: CameraClock | undefined,
 ): void {

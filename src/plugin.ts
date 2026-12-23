@@ -5,7 +5,7 @@
  * and registers the Camera3dService under 'camera3d'.
  */
 
-import type { GwenEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { getCurrentScope } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import {
@@ -45,7 +45,7 @@ export const Camera3DPlugin = definePlugin(
   () => ({
     name: "@gwenjs/camera3d",
     requires: { plugins: ["camera-core"], services: ["viewportManager"] },
-    async setup(engine: GwenEngine) {
+    async setup(engine: GwenPluginEngine) {
       installCamera3DExtension(engine);
 
       const log = engine.inject("logger").child("camera3d:service");
