@@ -1,8 +1,41 @@
+import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 import { Camera3DPlugin } from "../src/plugin.js";
 import { readJson, readText, section, sourceFiles } from "./support/repo.js";
 
 const STACK_PIN = /^\d+\.\d+\.\d+-integration\.\d+\.g[0-9a-f]+$/;
+
+/** The types `text` takes from a `#gwen/*` entry. A type imported without the `type` keyword is not seen. */
+function engineTypeImports(file: string, text: string): string[] {
+  const found: string[] = [];
+  const add = (name: string, from: ts.Node | undefined): void => {
+    if (from === undefined || !ts.isStringLiteralLike(from)) return;
+    if (from.text.startsWith("#gwen/")) found.push(`${file}: ${name} from ${from.text}`);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const names = clause?.namedBindings;
+      if (clause?.isTypeOnly) add(clause.getText(), node.moduleSpecifier);
+      else if (names !== undefined && ts.isNamedImports(names)) {
+        for (const name of names.elements)
+          if (name.isTypeOnly) add(name.getText(), node.moduleSpecifier);
+      }
+    } else if (ts.isExportDeclaration(node)) {
+      const names = node.exportClause;
+      if (node.isTypeOnly) add(node.getText(), node.moduleSpecifier);
+      else if (names !== undefined && ts.isNamedExports(names)) {
+        for (const name of names.elements)
+          if (name.isTypeOnly) add(name.getText(), node.moduleSpecifier);
+      }
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      add(node.getText(), node.argument.literal);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+  return found;
+}
 
 describe("repository shape", () => {
   it("declares the gwen manifest of the plugin it exports", () => {
@@ -36,6 +69,13 @@ describe("repository shape", () => {
     }
 
     expect(offenders).toEqual([]);
+  });
+
+  it("src takes no type from a #gwen entry: the engine type is GwenPluginEngine of @gwenjs/schema", () => {
+    const files = sourceFiles(["src"]);
+    expect(files.length, "src files").toBeGreaterThan(0);
+
+    expect(files.flatMap((file) => engineTypeImports(file, readText(file)))).toEqual([]);
   });
 
   it("the library build resolves the #gwen entries with engineEntryAliases", () => {
