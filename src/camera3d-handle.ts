@@ -6,8 +6,7 @@
  */
 
 import { unpackEntityId } from "@gwenjs/schema";
-import type { GwenEngine } from "#gwen/core";
-import type { EntityId, IGwenLogger } from "@gwenjs/schema";
+import type { EntityId, GwenPluginEngine, IGwenLogger } from "@gwenjs/schema";
 import {
   Camera,
   CameraBounds,
@@ -37,7 +36,7 @@ import type { Camera3DHandle, Box } from "./types.js";
  */
 export function createCamera3DHandle(
   id: EntityId,
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   log: IGwenLogger,
 ): Camera3DHandle {
   function getViewports() {

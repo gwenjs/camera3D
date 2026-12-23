@@ -23,7 +23,6 @@
 import { defineSystem, onBeforeUpdate, useQuery } from "#gwen/system";
 import { createEntityId, unpackEntityId } from "@gwenjs/schema";
 import { useEngine } from "#gwen/core";
-import type { GwenEngine } from "#gwen/core";
 import {
   Camera,
   CameraFollowTargetNoTransformError,
@@ -35,7 +34,7 @@ import {
 } from "@gwenjs/camera-core";
 import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
-import type { TransformSample3D, EntityId } from "@gwenjs/schema";
+import type { TransformSample3D, EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
@@ -45,7 +44,7 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
 }
 
 /** Same signature as `engine.createQuery` and `useQuery`. */
-type CreateQuery = GwenEngine["createQuery"];
+type CreateQuery = GwenPluginEngine["createQuery"];
 
 /** The rows of a camera chunk: `read` asks the camera id only when it finds a loss. */
 interface CameraRows {
@@ -80,7 +79,10 @@ function lostReason(status: CameraTargetStatus): LookAtLost["reason"] | undefine
  * transforms them. A look-at target is read through the camera-core target reader: its pose is the
  * 3D transform, never its `Camera`. `dt` is in seconds.
  */
-function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt: number) => void {
+function createExtensionFrame(
+  engine: GwenPluginEngine,
+  createQuery: CreateQuery,
+): (dt: number) => void {
   const orbitQuery = createQuery([Camera, OrbitBehavior]);
   const lookAtQuery = createQuery([Camera, LookAtTarget]);
   const pathQuery = createQuery([Camera, CameraPath]);
@@ -303,7 +305,7 @@ function createExtensionFrame(engine: GwenEngine, createQuery: CreateQuery): (dt
  * Registers the extension frame on `engine.hooks`, for a plugin `setup`. The scoped hooks of the
  * setup engine remove it on `unuse` and on `stop`.
  */
-export function installCamera3DExtension(engine: GwenEngine): void {
+export function installCamera3DExtension(engine: GwenPluginEngine): void {
   // The plugin queries live until `engine:stop` (no public release API).
   engine.hooks.hook(
     "engine:before-update",
