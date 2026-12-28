@@ -239,6 +239,8 @@ interface Box {
 
 ### `Camera3dOptions`
 
+Les options du module. `@gwenjs/camera3d/module` exporte aussi ce type.
+
 ```ts
 interface Camera3dOptions {
   layers?: {

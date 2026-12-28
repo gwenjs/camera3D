@@ -21,6 +21,8 @@
     "values": [
       "default"
     ],
-    "types": []
+    "types": [
+      "Camera3dOptions"
+    ]
   }
 }

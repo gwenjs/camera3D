@@ -8,6 +8,7 @@
     "url": "https://github.com/gwenjs/camera3D"
   },
   "type": "module",
+  "sideEffects": false,
   "files": [
     "dist",
     "LICENSE"

@@ -43,4 +43,4 @@ Entry `@gwenjs/camera3d`:
 - `Camera3DHooks`: the runtime hooks of the plugin. `camera3d:look-at-lost` (`{ cameraId, targetId, reason: "destroyed" | "no-transform" | "dormant" }`) fires once when a look-at camera loses its target; the camera keeps its last rotation.
 - Types: `Use3DCameraOpts`, `Camera3DHandle`, `Box`, `Camera3dOptions`, `Camera3dService`.
 
-Entry `@gwenjs/camera3d/module`: the build-time module (default export).
+Entry `@gwenjs/camera3d/module`: the build-time module (default export) and the type of its options, `Camera3dOptions`.
