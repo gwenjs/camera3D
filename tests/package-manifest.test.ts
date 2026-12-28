@@ -25,13 +25,13 @@ describe("package.json framework ranges", () => {
     expect(names).toEqual([]);
   });
 
-  it("the framework packages are peers on the alpha range, math on its own line", () => {
+  it("the framework packages are peers on the alpha range", () => {
     expect(manifest.peerDependencies).toEqual({
       "@gwenjs/camera-core": "^1.0.0-alpha.0",
       "@gwenjs/core": "^1.0.0-alpha.0",
       "@gwenjs/kit": "^1.0.0-alpha.0",
-      "@gwenjs/math": "^0.1.1",
-      "@gwenjs/schema": "^0.1.1",
+      "@gwenjs/math": "^1.0.0-alpha.0",
+      "@gwenjs/schema": "^1.0.0-alpha.0",
     });
   });
 
