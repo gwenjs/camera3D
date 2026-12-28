@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
+export { ROOT as root };
 
 /** The file text, or "" when the file is absent, so a red test is an assertion, never ENOENT. */
 export function readText(file: string): string {
