@@ -15,10 +15,12 @@ import { useEngine, onCleanup } from "#gwen/core";
 import { useService } from "#gwen/system";
 import {
   Camera,
+  CameraBounds,
   CameraErrorCodes,
   CameraViewportNotFoundError,
   setCameraViewport,
 } from "@gwenjs/camera-core";
+import { cameraBoundsOf } from "./bounds.js";
 import { applyClockOption, assertClockOption } from "./clock.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
 import { requireCameraCore, requireCameraCoreAtStart } from "./require-camera-core.js";
@@ -35,6 +37,7 @@ import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
  * @throws {CameraViewportNotFoundError} if the viewport is not registered.
  * @throws {GwenPluginNotFoundError} In dev, when camera-core is not installed.
  * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
+ * @throws {GwenError} `CAMERA3D:INVALID_BOUNDS` in dev, when a side of `opts.bounds` is no place for a camera.
  */
 export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
   const engine = useEngine();
@@ -54,6 +57,8 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
     assertClockOption(opts.clock, "use3DCamera");
     requireCameraCore(engine);
   }
+
+  const bounds = opts.bounds && cameraBoundsOf(opts.bounds, "use3DCamera");
 
   const id = engine.createEntity();
   // Registered before anything is written: a failure below leaves no camera behind.
@@ -80,6 +85,7 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
 
   setCameraViewport(engine, id, viewportId);
   applyClockOption(engine, id, opts.clock);
+  if (bounds) engine.addComponent(id, CameraBounds, bounds);
   if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true) requireCameraCoreAtStart(engine);
 
   return createCamera3DHandle(id, engine, engine.logger.child("camera3d:handle"));

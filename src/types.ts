@@ -6,6 +6,7 @@
 import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type {
+  BoundsOpts3D,
   CameraClock,
   CameraWaypoint,
   FollowOffsetSpace,
@@ -36,6 +37,14 @@ export interface Box {
   holds?: "view" | "center";
 }
 
+/**
+ * The bounds of a camera: a box, or the sides `minX`, `maxX`, `minY`, `maxY`, `minZ` and `maxZ` of
+ * camera-core, where a side left out is open. Never both in one object. `holds` goes with both.
+ */
+export type Bounds =
+  | (Box & { [Side in keyof BoundsOpts3D]?: never })
+  | (BoundsOpts3D & Pick<Box, "holds"> & { [Field in Exclude<keyof Box, "holds">]?: never });
+
 /** Options accepted by `use3DCamera()`. */
 export interface Use3DCameraOpts {
   /** Viewport id to target. @default 'main' */
@@ -48,6 +57,11 @@ export interface Use3DCameraOpts {
    * Bounds still apply. An axis left out, in JavaScript or a data file, is 0.
    */
   position?: Vec3;
+  /**
+   * What the camera stays in: a box, or the sides that stop it. A side left out is open.
+   * @throws {GwenError} `CAMERA3D:INVALID_BOUNDS` in dev for a side that is not a number, or infinite on the wrong end; no entity is made.
+   */
+  bounds?: Bounds;
   /** Projection configuration. @default perspective, fov = Math.PI/3, near = 0.1, far = 1000 */
   projection?: {
     /** Projection type: perspective or orthographic. */
@@ -120,12 +134,13 @@ export interface Camera3DHandle {
   playPath(waypoints: CameraWaypoint[], opts?: PathOpts): void;
 
   /**
-   * Set or clear world-space box bounds. Each call replaces the whole, `holds` included: left out,
-   * an orthographic camera holds its view again.
+   * Set or clear the bounds. Each call replaces the whole: a side left out is open, and with no
+   * `holds` an orthographic camera holds its view again.
    *
-   * @param box - Bounds to enforce, or `null` to remove them.
+   * @param bounds - A box, or the sides that stop the camera. `null` removes the bounds.
+   * @throws {GwenError} `CAMERA3D:INVALID_BOUNDS` in dev for a side that is not a number, or infinite on the wrong end; the bounds stay.
    */
-  setBounds(box: Box | null): void;
+  setBounds(bounds: Bounds | null): void;
 
   /**
    * Re-bind this camera to a different viewport.
@@ -306,6 +321,7 @@ export interface Camera3dService {
    * @param opts - Configuration options for the camera.
    * @returns The camera handle, or null if creation failed.
    * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
+   * @throws {GwenError} `CAMERA3D:INVALID_BOUNDS` in dev, when a side of `opts.bounds` is no place for a camera.
    */
   getCamera3dHandle(opts?: Use3DCameraOpts): Camera3DHandle | null;
 }
