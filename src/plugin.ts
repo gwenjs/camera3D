@@ -28,8 +28,8 @@ const DEFAULTS: Camera3dOptions = { layers: { main: { order: 0 } } };
  *
  * Requires the `camera-core` plugin (it rejects with a `GwenPluginDependencyError`
  * otherwise). The camera manager and the viewport manager come from the render
- * host, not from this plugin. It registers the extension frame on `engine:before-update`, the first aim
- * of a camera with no place on `engine:update`, and the `Camera3dService` under `'camera3d'`.
+ * host, not from this plugin. It registers the orbit on `engine:before-update`, the look-at as a
+ * camera adjuster, and the `Camera3dService` under `'camera3d'`.
  *
  * @example
  * ```ts

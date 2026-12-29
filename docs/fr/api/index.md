@@ -25,7 +25,7 @@ const cam = use3DCamera({
 ### Où la caméra commence
 
 - Avec une `position`, même l'origine, la caméra commence là, puis glisse vers ce qu'elle suit. Un axe absent vaut 0 : TypeScript demande les trois, c'est donc pour JavaScript et les fichiers de données.
-- Sans `position`, elle commence sur la première cible qu'elle suit, `offset` et limites compris, puis glisse. Une cible créée pendant une mise à jour est suivie dès le pas suivant. Un `lookAt` vise alors depuis la nouvelle place ; avant cela, les toutes premières images peuvent regarder vers -Z.
+- Sans `position`, elle commence sur la première cible qu'elle suit, `offset` et limites compris, puis glisse. Une cible créée pendant une mise à jour est suivie dès le pas suivant. Un `lookAt` vise depuis la place de chaque image, dès la première. Une cible de `lookAt` créée pendant une mise à jour est regardée dès le pas suivant.
 - Sans `position`, sans rien à suivre et sans chemin, elle reste à l'origine.
 
 Dans tous les cas, les [limites](#setbounds-bounds) s'appliquent dès la première image : la place d'une caméra perspective, ou ce que montre une caméra orthographique, reste à l'intérieur.
@@ -196,7 +196,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Exécute la frame d'orbite, de visée et de chemin sur `engine:before-update`, la première visée d'une caméra sans `position` sur `engine:update`, et enregistre le `Camera3dService` sous `'camera3d'`.
+Exécute l'orbite et le `fov` d'un chemin sur `engine:before-update`, la visée de chaque caméra une fois qu'elle a sa place (un ajusteur de caméra de `@gwenjs/camera-core`, pour une caméra active), et enregistre le `Camera3dService` sous `'camera3d'`.
 
 ---
 
@@ -219,7 +219,7 @@ const handle = service.getCamera3dHandle(opts?)
 
 ### `camera3d:look-at-lost`
 
-Émis après la frame de visée quand une caméra perd l'entité qu'elle regarde (`lookAt`, `firstPerson` ou le `lookAt` d'un point de passage de chemin). La caméra garde sa dernière rotation.
+Émis sur `engine:after-update` quand une caméra active perd l'entité qu'elle regarde (`lookAt`, `firstPerson` ou le `lookAt` d'un point de passage de chemin). La caméra garde sa dernière rotation.
 
 ```ts
 engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
