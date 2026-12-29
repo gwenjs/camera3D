@@ -10,7 +10,7 @@ import { use3DCamera } from '@gwenjs/camera3d'
 const cam = use3DCamera({
   viewport: 'main',           // default: 'main'
   priority: 0,                // default: 0
-  position: { x: 0, y: 0, z: 0 },
+  position: { x: 0, y: 5, z: 10 }, // default: none, see below
   projection: {
     type: 'perspective',      // 'perspective' | 'orthographic'
     fov: Math.PI / 3,         // perspective only, default: Math.PI/3
@@ -20,6 +20,16 @@ const cam = use3DCamera({
   },
 })
 ```
+
+### Where the camera starts
+
+- With a `position`, the origin included, the camera starts there, then glides to what it follows. An axis left out is 0: TypeScript asks for the three, so this is for JavaScript and data files.
+- With no `position`, it starts on the first target it follows, `offset` and bounds included, then glides. A target spawned during an update is followed from the next step. A `lookAt` then aims from the new place; the very first pictures can look along -Z before it does.
+- With no `position`, nothing to follow and no path, it stays at the origin.
+
+In each case, `setBounds()` keeps the camera inside its box.
+
+`setPosition()` also gives the camera a place, and so does `playPath()` or `orbit()` once a step has run: a later follow glides from it.
 
 **Returns:** `Camera3DHandle`
 
@@ -35,12 +45,12 @@ Returned by `use3DCamera()` and `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera` on the target is not read. Removes any active path, look-at and orbit.
+Follow the 3D transform of an entity, with a perspective or an orthographic camera. A `Camera` on the target is not read. Removes any active path, look-at and orbit. A camera that has [no place yet](#where-the-camera-starts) starts on the target.
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
 | `targetId` | `EntityId` | — | Entity to follow. It must be alive and hold a 3D transform. |
-| `opts.lerp` | `number` | `0.1` | Share of the distance covered per 1/60 s, 0 to 1 (1 = instant). It is time based: the same speed at any frame rate. |
+| `opts.lerp` | `number` | `0.1` | Share of the distance covered per 1/60 s, 0 to 1 (1 = instant). It is time based: the same speed at any frame rate. The first jump of a camera with no `position` does not use it. |
 | `opts.offset` | `Vec3` | `{0,0,0}` | Distance kept from the target, in world units |
 | `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` keeps the offset on the world axes. `"heading"` turns it with the yaw of the target. Forward is -Z, so `z: 6` is 6 units behind it. |
 
@@ -104,7 +114,7 @@ Third-person follow: the camera stays at `offset` from the target. By default th
 | `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Camera offset from the target |
 | `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` turns the offset with the target. `"world"` keeps it on the world axes. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entity or position to face |
-| `opts.lerp` | `number` | `0.08` | Share of the distance covered per 1/60 s, 0 to 1 |
+| `opts.lerp` | `number` | `0.08` | Share of the distance covered per 1/60 s, 0 to 1. The first jump of a camera with no `position` does not use it. |
 
 #### `firstPerson(targetId, opts?)`
 
@@ -168,7 +178,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Runs the orbit, look-at and path frame on `engine:before-update` and registers the `Camera3dService` under `'camera3d'`.
+Runs the orbit, look-at and path frame on `engine:before-update`, the first aim of a camera with no `position` on `engine:update`, and registers the `Camera3dService` under `'camera3d'`.
 
 ---
 
@@ -217,7 +227,7 @@ It fires once per camera and target. A camera that holds a `lookAt` and a path w
 interface Use3DCameraOpts {
   viewport?: string       // default: 'main'
   priority?: number       // default: 0
-  position?: Vec3
+  position?: Vec3         // default: none, it starts on what it follows
   projection?: {
     type: 'perspective' | 'orthographic'
     fov?: number          // default: Math.PI/3 (perspective)

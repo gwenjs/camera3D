@@ -61,6 +61,8 @@ defineSystem('ThirdPersonCamera', () => {
 })
 ```
 
+Sans `position`, la caméra commence derrière le joueur et le regarde, puis glisse après lui. Pour commencer ailleurs, donnez une `position`.
+
 ## Utiliser le service impératif
 
 En dehors d'un contexte de setup de système, utilisez le `Camera3dService` enregistré par le plugin :

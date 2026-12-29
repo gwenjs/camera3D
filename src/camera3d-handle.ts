@@ -24,6 +24,7 @@ import {
 import type { FollowOpts } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
+import { aimFirst } from "./first-aim.js";
 import type { Camera3DHandle, Box } from "./types.js";
 
 /**
@@ -67,7 +68,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, OrbitBehavior);
       clearCameraPath(engine, id);
       const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, x, y, z });
+      engine.addComponent(id, Camera, { ...cam, x, y, z, noPlace: 0 });
     },
 
     playPath(waypoints, opts) {
@@ -94,6 +95,7 @@ export function createCamera3DHandle(
           maxZ: box.z + box.depth,
         });
       }
+      aimFirst(engine, id);
     },
 
     setViewport(viewportId) {
@@ -113,6 +115,7 @@ export function createCamera3DHandle(
     activate() {
       const cam = engine.getComponent(id, Camera)!;
       engine.addComponent(id, Camera, { ...cam, active: 1 });
+      aimFirst(engine, id);
     },
     deactivate() {
       const cam = engine.getComponent(id, Camera)!;
@@ -148,6 +151,7 @@ export function createCamera3DHandle(
             syncRotation: 0,
           });
         }
+        aimFirst(engine, id);
       } else {
         engine.removeComponent(id, LookAtTarget);
       }
@@ -168,6 +172,7 @@ export function createCamera3DHandle(
         fixedZ: 0,
         syncRotation: 1,
       });
+      aimFirst(engine, id);
     },
 
     orbit(opts) {
@@ -221,6 +226,7 @@ export function createCamera3DHandle(
           syncRotation: 0,
         });
       }
+      aimFirst(engine, id);
     },
 
     setRotation(x, y, z) {

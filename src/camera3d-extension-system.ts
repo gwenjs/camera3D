@@ -4,7 +4,8 @@
  *
  * Runs on `engine:before-update` (`dt` in seconds), through `onBeforeUpdate` for the system and
  * `engine.hooks` for the plugin, so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem
- * runs in `onAfterUpdate`.
+ * runs in `onAfterUpdate`. The first aim of a camera with no place (`first-aim.ts`) runs on
+ * `engine:update`.
  *
  * Rotation convention (the one `writeCameraViews` reads): rotation (0, 0, 0) looks toward -Z, the
  * Euler order is YXZ, and a positive rotX pitches the view up.
@@ -20,7 +21,7 @@
  *   z = target.z + radius * cos(angle) * cos(elevation)
  */
 
-import { defineSystem, onBeforeUpdate, useQuery } from "#gwen/system";
+import { defineSystem, onBeforeUpdate, onUpdate, useQuery } from "#gwen/system";
 import { createEntityId, unpackEntityId } from "@gwenjs/schema";
 import { useEngine } from "#gwen/core";
 import {
@@ -36,6 +37,7 @@ import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
 import type { TransformSample3D, EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
+import { createFirstAimFrame } from "./first-aim.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
   const len = Math.sqrt(x * x + y * y + z * z);
@@ -44,7 +46,7 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
 }
 
 /** Same signature as `engine.createQuery` and `useQuery`. */
-type CreateQuery = GwenPluginEngine["createQuery"];
+export type CreateQuery = GwenPluginEngine["createQuery"];
 
 /** The rows of a camera chunk: `read` asks the camera id only when it finds a loss. */
 interface CameraRows {
@@ -191,6 +193,7 @@ function createExtensionFrame(
         cam.x[row] = x;
         cam.y[row] = y;
         cam.z[row] = z;
+        cam.noPlace[row] = 0; // an orbit gives the camera a place
         cam.rotX[row] = Math.asin(ny);
         cam.rotY[row] = Math.atan2(-nx, -nz);
       }
@@ -311,6 +314,10 @@ export function installCamera3DExtension(engine: GwenPluginEngine): void {
     "engine:before-update",
     createExtensionFrame(engine, (components, key) => engine.createQuery(components, key)),
   );
+  engine.hooks.hook(
+    "engine:update",
+    createFirstAimFrame(engine, (components, key) => engine.createQuery(components, key)),
+  );
 }
 
 /**
@@ -324,4 +331,5 @@ export function installCamera3DExtension(engine: GwenPluginEngine): void {
 export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
   const engine = useEngine();
   onBeforeUpdate(createExtensionFrame(engine, useQuery));
+  onUpdate(createFirstAimFrame(engine, useQuery));
 });
