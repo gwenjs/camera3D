@@ -271,11 +271,16 @@ describe("with no position, the first pictures of a level face the look-at", () 
     expect(await show(3)).toEqual(behind);
   });
 
-  // The camera wants to be at 40,5,-14: the box stops it on one axis.
-  const boxes: [string, Box, string, string][] = [
+  // The camera wants to be at 40,5,-14: the bounds stop it on one axis, or on none.
+  type Bounds = NonNullable<Use3DCameraOpts["bounds"]>;
+  const boxes: [string, Bounds, string, string][] = [
     ["x", { ...ROOM, x: 43 }, "43,5,-14", "-0.42,0.46,0"],
     ["y", { ...ROOM, height: 2 }, "40,2,-14", "0,0,0"],
     ["z", { ...ROOM, depth: 83 }, "40,5,-17", "-0.79,0,0"],
+    ["x, the other sides open", { minX: 43 }, "43,5,-14", "-0.42,0.46,0"],
+    ["y, the other sides open", { maxY: 2 }, "40,2,-14", "0,0,0"],
+    ["z, the other sides open", { maxZ: -17 }, "40,5,-17", "-0.79,0,0"],
+    ["no axis: the floor is under it, the top is open", { minY: 0 }, "40,5,-14", "-0.46,0,0"],
   ];
 
   it.each(boxes)("bounds that stop the camera on %s", async (_axis, box, place, turn) => {
@@ -286,6 +291,13 @@ describe("with no position, the first pictures of a level face the look-at", () 
     };
     expect(await (await openGame(filmWith({}, play))).show(3)).toEqual(stopped);
     expect(await (await openGame(filmInUpdate(play))).show(3)).toEqual(stopped);
+    const asOption = filmWith({ bounds: box }, lookAtHero);
+    expect(await (await openGame(asOption)).show(3)).toEqual(stopped);
+    const orthographic: Use3DCameraOpts = {
+      projection: { type: "orthographic" },
+      bounds: { ...box, holds: "center" },
+    };
+    expect(await (await openGame(filmWith(orthographic, lookAtHero))).show(3)).toEqual(stopped);
   });
 });
 
