@@ -24,7 +24,7 @@ jobs:
 
   conformance:
     name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@d69acf01081c3ea8641d2d40f3e3dbb9e7aedab2
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
 
   ci-status:
     name: CI Status
