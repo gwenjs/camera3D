@@ -14,8 +14,8 @@ afterEach(() => {
   for (const game of games.splice(0)) rmSync(game, { recursive: true, force: true });
 });
 
-/** The code of the game whose entry is `source`, built with this package in its `node_modules`. */
-async function bundleOf(source: string): Promise<string> {
+/** The code of the game whose entry is `source`, built with this package in its `node_modules`; `dev` sets `__GWEN_DEV__`. */
+async function bundleOf(source: string, dev?: boolean): Promise<string> {
   const game = mkdtempSync(path.join(tmpdir(), "camera3d-bundle-"));
   games.push(game);
   mkdirSync(path.join(game, "node_modules/@gwenjs"), { recursive: true });
@@ -26,6 +26,7 @@ async function bundleOf(source: string): Promise<string> {
     configFile: false,
     logLevel: "silent",
     resolve: { alias: engineEntryAliases() },
+    define: dev === undefined ? {} : { __GWEN_DEV__: String(dev) },
     build: { write: false, rollupOptions: { input: path.join(game, "game.js") } },
   });
   if (!("output" in built)) throw new Error("one build, one output");
@@ -50,5 +51,15 @@ describe("the bundle of a game", () => {
   it("a game that uses use3DCamera holds its code", async () => {
     const used = `import { use3DCamera } from "@gwenjs/camera3d";\nconsole.log(use3DCamera);\n`;
     expect(await bundleOf(used)).toContain("camera3d:use3DCamera");
+  });
+
+  it("a prod build holds nothing of the camera-core check, and a dev build holds it", async () => {
+    const used = `import { use3DCamera } from "@gwenjs/camera3d";\nconsole.log(use3DCamera);\n`;
+    const line = "modules: [camera3d()]";
+
+    expect({
+      prod: (await bundleOf(used, false)).includes(line),
+      dev: (await bundleOf(used, true)).includes(line),
+    }).toEqual({ prod: false, dev: true });
   });
 });
