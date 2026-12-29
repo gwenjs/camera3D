@@ -196,7 +196,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Exécute l'orbite et le `fov` d'un chemin sur `engine:before-update`, la visée de chaque caméra une fois qu'elle a sa place (un ajusteur de caméra de `@gwenjs/camera-core`, pour une caméra active), et enregistre le `Camera3dService` sous `'camera3d'`.
+Exécute l'orbite et le `fov` d'un chemin sur `engine:before-update`, la visée de chaque caméra une fois qu'elle a sa place (un ajusteur de caméra de `@gwenjs/camera-core`, pour une caméra active), et enregistre le `Camera3dService` sous `'camera3d'`. Sur une caméra qui regarde quelque chose, la visée l'emporte sur un `setRotation()` du même pas.
 
 ---
 

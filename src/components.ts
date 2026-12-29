@@ -3,8 +3,8 @@
  * @file 3D-specific ECS components.
  *
  * `LookAtTarget` and `OrbitBehavior` extend the camera pipeline.
- * They are applied by `Camera3DExtensionSystem` (`onBeforeUpdate` phase, `engine:before-update`) which writes
- * the computed euler angles into `Camera.rotX/Y/Z` before `CameraSystem` reads them.
+ * `Camera3DExtensionSystem` applies them and writes `Camera.rotX/Y/Z`: an orbit on
+ * `engine:before-update`, a look-at inside `CameraSystem`, once the camera has its place.
  */
 
 import { defineComponent } from "#gwen/core";
