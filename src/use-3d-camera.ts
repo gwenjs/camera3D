@@ -21,6 +21,7 @@ import {
 } from "@gwenjs/camera-core";
 import { applyClockOption, assertClockOption } from "./clock.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
+import { requireCameraCore, requireCameraCoreAtStart } from "./require-camera-core.js";
 import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
 
 /**
@@ -32,6 +33,7 @@ import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
  * @param opts - Initial viewport, projection, priority, and position settings.
  * @returns A `Camera3DHandle` used to control the created camera entity.
  * @throws {CameraViewportNotFoundError} if the viewport is not registered.
+ * @throws {GwenPluginNotFoundError} In dev, when camera-core is not installed.
  * @throws {CameraInvalidClockError} In dev, when `opts.clock` is not `"sim"` or `"real"`.
  */
 export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
@@ -48,8 +50,10 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
 
   const proj = opts.projection;
   const isPerspective = proj?.type !== "orthographic";
-  if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+  if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true) {
     assertClockOption(opts.clock, "use3DCamera");
+    requireCameraCore(engine);
+  }
 
   const id = engine.createEntity();
   // Registered before anything is written: a failure below leaves no camera behind.
@@ -76,6 +80,7 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
 
   setCameraViewport(engine, id, viewportId);
   applyClockOption(engine, id, opts.clock);
+  if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true) requireCameraCoreAtStart(engine);
 
   return createCamera3DHandle(id, engine, engine.logger.child("camera3d:handle"));
 }

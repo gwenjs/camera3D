@@ -35,6 +35,8 @@ Dans tous les cas, `setBounds()` garde la caméra dans sa boîte.
 
 **Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré. Les viewports déclarés dans `gwen.config.ts`, ou `main` par défaut quand aucun n'est déclaré, existent dès que l'hôte de rendu est installé : tous les `setup` de plugin et toutes les factories de scène, de système ou d'acteur peuvent donc les lire. `viewport:add` est émis à l'installation, et `set()` sur un id déjà enregistré redimensionne le viewport.
 
+**Lève :** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) en dev quand camera-core n'est pas installé : rien ne dessinerait la caméra. Dans une scène, ou sur un moteur démarré, l'appel lève avant la création de toute entité. Dans le `setup` d'un plugin ou d'un système avant le démarrage, camera-core peut encore arriver : `engine.start()` rejette s'il n'est pas venu. Le correctif est `modules: [camera3d()]` dans `gwen.config.ts`. Sans fichier de config, attendez `engine.use(CameraCorePlugin())` avant la première scène : une scène qui l'installe elle-même avec `useSystem()` crée sa caméra dans `onEnter`, pas dans sa factory. `Camera3DPlugin` lui-même n'est pas nécessaire pour dessiner la caméra, mais `lookAt`, `firstPerson`, `orbit` et le `lookAt` et le `fov` d'un point de chemin en ont besoin.
+
 ---
 
 ## `Camera3DHandle`
