@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Camera, CameraCorePlugin } from "@gwenjs/camera-core";
+import { Camera, CameraCorePlugin, setCameraViewport } from "@gwenjs/camera-core";
 import { unpackEntityId } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
@@ -32,9 +32,11 @@ async function makePluginEngine(): Promise<GwenEngine> {
   return engine;
 }
 
-/** An engine that runs the look-at loop through `Camera3DExtensionSystem`. */
+/** An engine with the render host, camera-core and `Camera3DExtensionSystem`, without the plugin. */
 async function makeSystemEngine(maxEntities = 100): Promise<GwenEngine> {
   const engine = await makeEngine(maxEntities);
+  await engine.use(RenderHostPlugin());
+  await engine.use(CameraCorePlugin());
   expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
   await installTargets(engine);
   return engine;
@@ -84,6 +86,7 @@ function addCamera(engine: GwenEngine, at = { x: 0, y: 0, z: 0 }): EntityId {
     near: 0.1,
     far: 1000,
   });
+  setCameraViewport(engine, id, "main"); // camera-core turns the cameras that it pushes
   return id;
 }
 
@@ -237,8 +240,10 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
     expectRotation(engineB, b, FACING_LEFT);
   });
 
-  it("a look-at target without a 3D transform leaves the rotation unchanged and emits no event", async () => {
+  it("a look-at target without a 3D transform leaves the rotation unchanged, fires camera3d:look-at-lost and emits no event", async () => {
     const engine = await makeSystemEngine();
+    const lost: EntityId[] = [];
+    engine.hooks.hook("camera3d:look-at-lost", ({ targetId }) => void lost.push(targetId));
     const events = watchEvents(engine);
     addCamera(engine);
     const target = engine.createEntity();
@@ -256,6 +261,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
       before?.rotY,
       before?.rotZ,
     ]);
+    expect(lost).toEqual([target]);
     expect(failures(events)).toEqual([]);
   });
 

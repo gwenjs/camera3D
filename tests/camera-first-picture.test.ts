@@ -1,12 +1,17 @@
 /** The camera on the first pictures of a level. Real engine, real scenes, camera-core and camera3D. */
-import { CameraCorePlugin } from "@gwenjs/camera-core";
+import { Camera, CameraCorePlugin } from "@gwenjs/camera-core";
 import { createRealEngine, startScenes } from "@gwenjs/core/testing";
 import type { RealEngineHandle } from "@gwenjs/core/testing";
 import type { Vec3 } from "@gwenjs/math";
-import { readCameraPose, RenderHostPlugin } from "@gwenjs/renderer-core";
+import {
+  readCameraPose,
+  RenderHostPlugin,
+  ScreenPlugin,
+  StaticSizeProvider,
+} from "@gwenjs/renderer-core";
 import type { EntityId, GwenSceneNavigator } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { defineSystem, onUpdate, useService } from "#gwen/system";
+import { defineSystem, onUpdate, useQuery, useService } from "#gwen/system";
 import { defineActor, definePrefab, useActor, useTransform3D } from "#gwen/actor";
 import { defineScene, onEnter, useScenes, useSystem } from "#gwen/scene";
 import { Camera3DExtensionSystem } from "../src/camera3d-extension-system.js";
@@ -94,6 +99,7 @@ async function openGame(film: Film, turn: Turn = {}, systemAlone = false) {
   opened.push(handle);
   const { engine } = handle;
   await engine.use(RenderHostPlugin());
+  await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 400, height: 300 }) }));
   await engine.use(CameraCorePlugin());
   await engine.use(systemAlone ? Camera3DExtensionSystem() : Camera3DPlugin());
   await engine.use(Hero.plugin);
@@ -167,7 +173,72 @@ describe("with no position, the first pictures of a level face the look-at", () 
     expect(await show(3)).toEqual(behind);
   });
 
-  // Each step calls the verb again, after the frame that aims.
+  const seated: Use3DCameraOpts = { position: { x: 40, y: 5, z: -14 } };
+  it.each<[string, Film]>([
+    ["followThirdPerson() with a lookAt", filmWith({}, lookAtHero)],
+    ["a position, then lookAt() of the hero", filmWith(seated, (camera, hero) => camera.lookAt(hero))],
+    [
+      "a position, then lookAt() of a point",
+      filmWith(seated, (camera) => camera.lookAt({ x: 40, y: 2, z: -20 })),
+    ],
+  ])("a first picture with no fixed step: %s", async (_name, film) => {
+    const { show } = await openGame(film);
+    expect(await show(1, 1 / 1000)).toEqual({ places: ["40,5,-14"], turns: ["-0.46,0,0"] });
+  });
+
+  it("a look-at target spawned in the update that films the hero is faced from the next step", async () => {
+    const film: Film = () => {
+      const camera = use3DCamera();
+      const actor = useActor(Hero);
+      let filmed = false;
+      let target: EntityId | undefined;
+      everyStep(() => {
+        if (filmed || target === undefined) return;
+        filmed = true;
+        const seen = actor.spawn({ at: { x: 50, y: 5, z: -14 } });
+        camera.followThirdPerson(target, { lookAt: seen });
+      });
+      return (hero) => {
+        target = hero;
+      };
+    };
+    const { show } = await openGame(film);
+    // Its pose can be read one step after the spawn, and the second picture still draws the first step.
+    expect(await show(3)).toEqual({
+      places: thrice("40,5,-14"),
+      turns: ["0,0,0", "0,0,0", "0,-1.57,0"],
+    });
+  });
+
+  it("a verb called inside an open query loop", async () => {
+    const film: Film = () => {
+      const camera = use3DCamera();
+      let target: EntityId | undefined;
+      const InLoop = defineSystem("FilmInLoop", () => {
+        const cameras = useQuery([Camera]);
+        onUpdate(() => {
+          for (const _chunk of cameras) if (target !== undefined) lookAtHero(camera, target);
+        });
+      });
+      useSystem(InLoop());
+      return (hero) => {
+        target = hero;
+      };
+    };
+    expect(await (await openGame(film)).show(3)).toEqual(behind);
+  });
+
+  it("the view of an orthographic camera, stopped by the bounds", async () => {
+    // 4 by 3 units: the left side at 43 holds the camera at 45.
+    const film = filmWith({ projection: { type: "orthographic", zoom: 100 } }, (camera, hero) => {
+      lookAtHero(camera, hero);
+      camera.setBounds({ minX: 43 });
+    });
+    const { show } = await openGame(film);
+    expect(await show(3)).toEqual({ places: thrice("45,5,-14"), turns: thrice("-0.37,0.69,0") });
+  });
+
+  // Each step calls the verb again.
   const inUpdate: [string, Play, { places: string[]; turns: string[] }][] = [
     ["followThirdPerson() with a lookAt", lookAtHero, behind],
     [
@@ -317,8 +388,7 @@ describe("with a position, the camera starts there and glides to the hero", () =
 
   it.each<[string, Film, string[]]>([
     ["onEnter", filmWith({ position }, lookToo), thrice("0,-0.79,0")],
-    // The frame that aims is before the call: the first step has no aim yet.
-    ["onUpdate", filmInUpdate(lookToo, undefined, { position }), ["0,0,0", "0,0,0", "0,-0.79,0"]],
+    ["onUpdate", filmInUpdate(lookToo, undefined, { position }), thrice("0,-0.79,0")],
   ])("a position and a lookAt, called in %s", async (_name, film, turns) => {
     const { show } = await openGame(film);
     expect(await show(3)).toEqual({ places: ["22,2,-2", "22,2,-2", "23.8,2,-3.8"], turns });

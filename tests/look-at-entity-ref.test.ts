@@ -4,10 +4,11 @@
  * line 23): the write is a TypeError there, so they belong to the fix commit only.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { Camera } from "@gwenjs/camera-core";
+import { Camera, CameraCorePlugin, setCameraViewport } from "@gwenjs/camera-core";
 import type { EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DExtensionSystem, LookAtTarget, createCamera3DHandle } from "../src/index.js";
 
 const engines: GwenEngine[] = [];
@@ -20,10 +21,12 @@ afterEach(async () => {
 
 const MAX_ENTITIES = 100;
 
-/** An engine that runs the look-at loop through `Camera3DExtensionSystem`. */
+/** An engine with the render host, camera-core and `Camera3DExtensionSystem`, without the plugin. */
 async function makeSystemEngine(): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities: MAX_ENTITIES });
   engines.push(engine);
+  await engine.use(RenderHostPlugin());
+  await engine.use(CameraCorePlugin());
   expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
   return engine;
 }
@@ -72,6 +75,7 @@ function addCamera(engine: GwenEngine): EntityId {
     near: 0.1,
     far: 1000,
   });
+  setCameraViewport(engine, id, "main"); // camera-core turns the cameras that it pushes
   return id;
 }
 
