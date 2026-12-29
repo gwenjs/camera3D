@@ -196,7 +196,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step.
+Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step. The last step of a path is the exception: the `setRotation()` wins, so `onComplete` can turn the camera.
 
 ---
 
@@ -219,7 +219,7 @@ const handle = service.getCamera3dHandle(opts?)
 
 ### `camera3d:look-at-lost`
 
-Fired on `engine:after-update` when an active camera loses the entity it looks at (`lookAt`, `firstPerson` or a path waypoint `lookAt`). The camera keeps its last rotation.
+Fired on `engine:after-update` when an active camera loses the entity it looks at (`lookAt`, `firstPerson` or a path waypoint `lookAt`), and again if that camera is made active again. The camera keeps its last rotation.
 
 ```ts
 engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
