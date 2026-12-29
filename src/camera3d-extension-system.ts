@@ -52,6 +52,9 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
   return [x / len, y / len, z / len];
 }
 
+/** Same signature as `engine.createQuery` and `useQuery`. */
+export type CreateQuery = GwenPluginEngine["createQuery"];
+
 /** Turns `camera`. A turn that is not a number (a `NaN` in a point or a pose) keeps the last one. */
 function turn(camera: AdjustedCamera, x: number, y: number, z: number): void {
   if (!Number.isFinite(x + y + z)) return;
@@ -66,9 +69,6 @@ function aim(camera: AdjustedCamera, point: Vec3): void {
   turn(camera, Math.asin(y), Math.atan2(-x, -z), camera.rotZ);
 }
 
-/** Same signature as `engine.createQuery` and `useQuery`. */
-export type CreateQuery = GwenPluginEngine["createQuery"];
-
 /** The lost target a camera already told about. */
 interface Loss {
   index: number;
@@ -77,9 +77,10 @@ interface Loss {
   frame: number;
 }
 
-/** The waypoint that a camera plays in a step, its path, and its rotation before the pass. */
+/** The waypoint that a camera plays in a step, its path, and its time and rotation before the pass. */
 interface Played {
   path: CameraPathData;
+  elapsed: number;
   waypoint: CameraWaypoint;
   rotation: readonly number[];
 }
@@ -235,7 +236,7 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
         const waypoint = data?.waypoints[uncheckedAt(path.index, row)];
         if (!data || !waypoint) continue;
         const rotation = [cam.rotX, cam.rotY, cam.rotZ].map((axis) => uncheckedAt(axis, row));
-        played.set(id, { path: data, waypoint, rotation });
+        played.set(id, { path: data, elapsed: data.elapsed, waypoint, rotation });
         if (waypoint.fov !== undefined) cam.fov[row] = waypoint.fov;
       }
     }
@@ -246,30 +247,30 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
     for (const chunk of lookAtQuery) {
       for (let row = 0; row < chunk.count; row += 1) {
         const { index, generation } = chunk.get(LookAtTarget).entityId;
+        if (uncheckedAt(index, row) === NO_TARGET.index) continue;
         const status = targets.read3D(uncheckedAt(index, row), uncheckedAt(generation, row), pose);
         if (status <= CameraTargetStatus.Pending) posed = true;
       }
     }
   };
 
-  /** The waypoint whose `lookAt` turns `camera`, undefined when no path turns it. */
-  const waypointOf = (id: EntityId, camera: AdjustedCamera): CameraWaypoint | undefined => {
-    const at = paths.locate(entityIndex(id), entityGeneration(id));
-    if (at < 0) return undefined;
+  /** The waypoint whose `lookAt` turns the camera `id`, undefined when no path turns it. */
+  const waypointOf = (id: EntityId): CameraWaypoint | undefined => {
+    if (paths.locate(entityIndex(id), entityGeneration(id)) < 0) return undefined;
     const path = getCameraPath(engine, id);
     const last = played.get(id);
     // A path that began after `before` is on its first waypoint in this pass.
     if (path) return path === last?.path ? last.waypoint : path.waypoints[0];
-    // No data: the path ended in this pass (progress 1), or a verb stopped it. The end aims, unless
-    // something turned the camera since `before`: a `setRotation()` in `onComplete`.
-    if (!last || uncheckedAt(paths.columns.progress, at) !== 1) return undefined;
-    const now = [camera.rotX, camera.rotY, camera.rotZ];
+    // No data: the path ended in this pass, or a verb stopped it and its time did not move. The end
+    // aims, unless something turned the camera since `before`: a `setRotation()` in `onComplete`.
+    if (!last || last.path.elapsed === last.elapsed) return undefined;
+    const cam = engine.getComponent(id, Camera);
+    const now = [cam?.rotX, cam?.rotY, cam?.rotZ];
     return now.every((angle, axis) => angle === last.rotation[axis]) ? last.waypoint : undefined;
   };
 
   addCameraAdjuster(engine, "@gwenjs/camera3d", (camera) => {
     const id = camera.cameraId;
-    const waypoint = waypointOf(id, camera); // first: it reads the rotation that the look-at writes
     const at = lookAts.locate(entityIndex(id), entityGeneration(id));
     if (at >= 0) {
       const { entityId, fixedX, fixedY, fixedZ, syncRotation } = lookAts.columns;
@@ -291,7 +292,7 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
       }
     }
 
-    const target = waypoint?.lookAt;
+    const target = waypointOf(id)?.lookAt;
     if (typeof target === "bigint") {
       const { index, generation } = unpackEntityId(target);
       if (read(id, index, generation, pathLosses)) aim(camera, pose);

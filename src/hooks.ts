@@ -7,7 +7,8 @@ import type { EntityId } from "@gwenjs/schema";
  */
 export const Camera3DHooks = defineHooks({
   /**
-   * Fired on `engine:after-update` when a camera loses the entity it looks at: `"destroyed"` for a
+   * Fired on `engine:after-update` when an active camera loses the entity it looks at, and again if
+   * that camera is made active again: `"destroyed"` for a
    * destroyed entity or a recycled slot, `"no-transform"` for a live entity with no 3D transform
    * (it also logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`), `"dormant"` for a pooled actor its
    * pool released (no log: the camera turns toward the slot again after the pool acquires it).
