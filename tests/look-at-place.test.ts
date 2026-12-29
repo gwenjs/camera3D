@@ -130,6 +130,19 @@ describe("a rotation written while a path ends", () => {
   });
 });
 
+it("setRotation() at each update: the lookAt of a path wins, but at the last step", async () => {
+  const engine = await bootEngine();
+  const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
+  camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 2.5 / 60, lookAt: ORIGIN }]);
+  engine.hooks.hook("engine:update", () => camera.setRotation(0.5, 0.25, 0));
+  for (let step = 0; step < 2; step += 1) {
+    await advanceFrames(engine, 1);
+    expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, ORIGIN));
+  }
+  await advanceFrames(engine, 1);
+  expect(aimOf(engine)).toEqual([0.5, 0.25]);
+});
+
 describe("a verb called in onUpdate, during a path that looks at a point", () => {
   async function onPath() {
     const engine = await bootEngine();
@@ -167,6 +180,33 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
     await advanceFrames(engine, 1);
     expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, point));
   });
+
+  it("playPath() of one step: the camera keeps the aim that it had", async () => {
+    const { engine, camera } = await onPath();
+    const before = aimOf(engine);
+    const cut = { position: { x: 0, y: 50, z: 1 }, duration: 0, lookAt: { x: 0, y: 0, z: 100 } };
+    inNextUpdate(engine, () => camera.playPath([cut]));
+    await advanceFrames(engine, 1);
+    expect(viewOf(engine).position).toEqual(cut.position);
+    expect(aimOf(engine)).toEqual(before);
+    await advanceFrames(engine, 2);
+    expect(aimOf(engine)).toEqual(before);
+  });
+});
+
+it("the end of a path aims, also with an adjuster before the plugin that turns the camera", async () => {
+  const engine = await bootEngine();
+  await engine.unuse("@gwenjs/camera3d");
+  let roll = 0;
+  addCameraAdjuster(engine, "roll", (camera) => {
+    roll += 0.1;
+    camera.rotZ = roll;
+  });
+  await engine.use(Camera3DPlugin());
+  const camera = cameraOn(engine);
+  camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }]);
+  await advanceFrames(engine, 1);
+  expect(aimOf(engine)).toEqual([0, 1.5708]);
 });
 
 it("a path started in onUpdate looks at the point of its first waypoint, also when it is played again", async () => {
