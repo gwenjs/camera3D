@@ -236,6 +236,7 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
         const waypoint = data?.waypoints[uncheckedAt(path.index, row)];
         if (!data || !waypoint) continue;
         const rotation = [cam.rotX, cam.rotY, cam.rotZ].map((axis) => uncheckedAt(axis, row));
+        data.elapsed ||= Number.MIN_VALUE; // a loop that starts again sets it to 0: it moved
         played.set(id, { path: data, elapsed: data.elapsed, waypoint, rotation });
         if (waypoint.fov !== undefined) cam.fov[row] = waypoint.fov;
       }
@@ -259,11 +260,12 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
     if (paths.locate(entityIndex(id), entityGeneration(id)) < 0) return undefined;
     const path = getCameraPath(engine, id);
     const last = played.get(id);
-    // A path that began after `before` is on its first waypoint in this pass.
-    if (path) return path === last?.path ? last.waypoint : path.waypoints[0];
+    const moved = last !== undefined && last.path.elapsed !== last.elapsed;
+    // A path that began after `before`, for one that did not move, is on its first waypoint.
+    if (path) return path === last?.path || moved ? last?.waypoint : path.waypoints[0];
     // No data: the path ended in this pass, or a verb stopped it and its time did not move. The end
     // aims, unless something turned the camera since `before`: a `setRotation()` in `onComplete`.
-    if (!last || last.path.elapsed === last.elapsed) return undefined;
+    if (!last || !moved) return undefined;
     const cam = engine.getComponent(id, Camera);
     const now = [cam?.rotX, cam?.rotY, cam?.rotZ];
     return now.every((angle, axis) => angle === last.rotation[axis]) ? last.waypoint : undefined;

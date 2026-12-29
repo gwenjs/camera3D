@@ -196,7 +196,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step. The last step of a path is the exception: the `setRotation()` wins, so `onComplete` can turn the camera.
+Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step. The last step of a path is the exception: a `setRotation()` that changes the rotation wins over the `lookAt` of the waypoint, so `onComplete` can turn a camera with no `lookAt()`.
 
 ---
 
