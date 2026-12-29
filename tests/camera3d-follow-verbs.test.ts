@@ -233,7 +233,7 @@ describe("camera3D follow through the camera-core verbs", () => {
 
   it("followThirdPerson eases in with the default lerp 0.08: after one frame the camera is between its start and the goal", async () => {
     const engine = await bootEngine();
-    const camera = cameraOn(engine);
+    const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 0 } });
     const target = targetAt(engine, { x: 10, y: 0, z: 0 });
 
     camera.followThirdPerson(target);
