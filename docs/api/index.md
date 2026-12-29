@@ -27,7 +27,7 @@ const cam = use3DCamera({
 - With no `position`, it starts on the first target it follows, `offset` and bounds included, then glides. A target spawned during an update is followed from the next step. A `lookAt` then aims from the new place; the very first pictures can look along -Z before it does.
 - With no `position`, nothing to follow and no path, it stays at the origin.
 
-In each case, `setBounds()` keeps the camera inside its box.
+In each case, [`setBounds()`](#setbounds-box) applies: the place of a perspective camera, or what an orthographic one shows, stays inside the box.
 
 `setPosition()` also gives the camera a place, and so does `playPath()` or `orbit()` once a step has run: a later follow glides from it.
 
@@ -75,7 +75,17 @@ Start a camera path animation.
 
 #### `setBounds(box)`
 
-Constrain camera movement to a world-space box. Pass `null` to remove bounds.
+Keep the camera in a world-space box. Pass `null` to remove the bounds.
+
+- A perspective camera: its place stays in the box, on x, y and z. `holds` has no effect on it.
+- An orthographic camera: all that it shows stays in the box on x and y (`holds: 'view'`, the default). On an axis where the view is not smaller than the box, the camera stays at its middle. With `holds: 'center'`, only its place is held, so the edges of the picture can show the outside. On z, its place is held in both cases.
+
+```ts
+camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20 }) // the view
+camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20, holds: 'center' })
+```
+
+Each call replaces the whole: one with no `holds` holds the view again. When the size of the view is not known (no `ScreenPlugin`, a container of size 0), the place is held and camera-core warns once in dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. The size of the view is the one of a camera that is not turned.
 
 #### `setViewport(viewportId)`
 
@@ -246,6 +256,7 @@ interface Use3DCameraOpts {
 interface Box {
   x: number; y: number; z: number
   width: number; height: number; depth: number
+  holds?: 'view' | 'center' // orthographic only, default 'view'
 }
 ```
 

@@ -27,6 +27,13 @@ export interface Box {
   height: number;
   /** Depth of the box (Z dimension). */
   depth: number;
+  /**
+   * Orthographic cameras only: a perspective camera ignores it, and its place stays in the box.
+   * `"view"` (default): all that the camera shows stays inside on x and y. On an axis where the view
+   * is not smaller than the box, the camera stays at its middle. `"center"`: the place of the camera
+   * only. On z, the place of the camera is always the one that stays inside.
+   */
+  holds?: "view" | "center";
 }
 
 /** Options accepted by `use3DCamera()`. */
@@ -113,7 +120,8 @@ export interface Camera3DHandle {
   playPath(waypoints: CameraWaypoint[], opts?: PathOpts): void;
 
   /**
-   * Set or clear world-space box bounds.
+   * Set or clear world-space box bounds. Each call replaces the whole, `holds` included: left out,
+   * an orthographic camera holds its view again.
    *
    * @param box - Bounds to enforce, or `null` to remove them.
    */
