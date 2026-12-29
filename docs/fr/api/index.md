@@ -76,7 +76,7 @@ Lance une animation de chemin de caméra.
 
 #### `setBounds(bounds)`
 
-Garde la caméra dans le monde : donnez une boîte, ou les côtés qui l'arrêtent. `null` supprime les limites. L'option `bounds` de `use3DCamera` prend la même chose.
+Garde la caméra dans le monde : donnez une boîte, ou les côtés qui l'arrêtent. `null` supprime les limites. L'option `bounds` de `use3DCamera` prend la même boîte ou les mêmes côtés.
 
 Les côtés sont `minX`, `maxX`, `minY`, `maxY`, `minZ` et `maxZ`, le `BoundsOpts3D` de `@gwenjs/camera-core`. Un côté absent est ouvert : `{ minY: 0 }` est un sol sans plafond. Écrivez une boîte ou des côtés, pas les deux : TypeScript refuse les deux dans un même objet.
 

@@ -42,7 +42,7 @@ export interface Box {
  * camera-core, where a side left out is open. Never both in one object. `holds` goes with both.
  */
 export type Bounds =
-  | (Box & { [Side in keyof BoundsOpts3D]?: never })
+  | (Box & { [Side in Exclude<keyof BoundsOpts3D, "holds">]?: never })
   | (BoundsOpts3D & Pick<Box, "holds"> & { [Field in Exclude<keyof Box, "holds">]?: never });
 
 /** Options accepted by `use3DCamera()`. */
