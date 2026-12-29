@@ -41,6 +41,6 @@ Entry `@gwenjs/camera3d`:
 - `Camera3DExtensionSystem`: the system that runs orbit, look-at and path cameras. `Camera3DPlugin` runs that frame itself; install the system on its own only without the plugin.
 - `LookAtTarget`, `OrbitBehavior`: components read by that system.
 - `Camera3DHooks`: the runtime hooks of the plugin. `camera3d:look-at-lost` (`{ cameraId, targetId, reason: "destroyed" | "no-transform" | "dormant" }`) fires once when a look-at camera loses its target; the camera keeps its last rotation.
-- Types: `Use3DCameraOpts`, `Camera3DHandle`, `Box`, `Camera3dOptions`, `Camera3dService`.
+- Types: `Use3DCameraOpts`, `Camera3DHandle`, `Box`, `Camera3dOptions`, `Camera3dService`. `Box` is one form of the bounds: `bounds` and `setBounds()` also take the sides `minX`, `maxX`, `minY`, `maxY`, `minZ` and `maxZ`, and one left out is open.
 
 Entry `@gwenjs/camera3d/module`: the build-time module (default export) and the type of its options, `Camera3dOptions`.

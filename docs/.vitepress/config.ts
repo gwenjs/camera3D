@@ -19,7 +19,7 @@ const enSidebar = [
   },
   {
     text: 'API',
-    items: [{ text: 'Reference', link: '/api/' }],
+    items: [{ text: 'Reference', link: '/api/' }, { text: 'Errors', link: '/api/errors' }],
   },
   {
     text: 'Examples',
@@ -34,7 +34,7 @@ const frSidebar = [
   },
   {
     text: 'API',
-    items: [{ text: 'Référence', link: '/fr/api/' }],
+    items: [{ text: 'Référence', link: '/fr/api/' }, { text: 'Erreurs', link: '/fr/api/errors' }],
   },
   {
     text: 'Exemples',

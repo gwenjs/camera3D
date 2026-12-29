@@ -23,9 +23,10 @@ import {
 } from "@gwenjs/camera-core";
 import type { FollowOpts } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
+import { cameraBoundsOf } from "./bounds.js";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 import { aimFirst } from "./first-aim.js";
-import type { Camera3DHandle, Box } from "./types.js";
+import type { Bounds, Camera3DHandle } from "./types.js";
 
 /**
  * Create a handle that controls the 3D camera entity `id`.
@@ -82,21 +83,9 @@ export function createCamera3DHandle(
       engine.addComponent(id, CameraPath, { index: 0, progress: 0 });
     },
 
-    setBounds(box: Box | null) {
-      if (box === null) {
-        engine.removeComponent(id, CameraBounds);
-      } else {
-        engine.addComponent(id, CameraBounds, {
-          minX: box.x,
-          minY: box.y,
-          minZ: box.z,
-          maxX: box.x + box.width,
-          maxY: box.y + box.height,
-          maxZ: box.z + box.depth,
-          // Always written: `addComponent` keeps a field that it does not get.
-          holds: box.holds === "center" ? 1 : 0,
-        });
-      }
+    setBounds(bounds: Bounds | null) {
+      if (bounds === null) engine.removeComponent(id, CameraBounds);
+      else engine.addComponent(id, CameraBounds, cameraBoundsOf(bounds, "setBounds"));
       aimFirst(engine, id);
     },
 

@@ -18,6 +18,7 @@ const cam = use3DCamera({
     near: 0.1,                // défaut : 0.1 (perspective) | -1 (orthographique)
     far: 1000,                // défaut : 1000 (perspective) | 1 (orthographique)
   },
+  bounds: { minY: 0 },        // défaut : aucune, voir setBounds()
 })
 ```
 
@@ -27,7 +28,7 @@ const cam = use3DCamera({
 - Sans `position`, elle commence sur la première cible qu'elle suit, `offset` et limites compris, puis glisse. Une cible créée pendant une mise à jour est suivie dès le pas suivant. Un `lookAt` vise alors depuis la nouvelle place ; avant cela, les toutes premières images peuvent regarder vers -Z.
 - Sans `position`, sans rien à suivre et sans chemin, elle reste à l'origine.
 
-Dans tous les cas, [`setBounds()`](#setbounds-box) s'applique : la place d'une caméra perspective, ou ce que montre une caméra orthographique, reste dans la boîte.
+Dans tous les cas, les [limites](#setbounds-bounds) s'appliquent dès la première image : la place d'une caméra perspective, ou ce que montre une caméra orthographique, reste à l'intérieur.
 
 `setPosition()` donne aussi une place à la caméra, tout comme `playPath()` ou `orbit()` après un pas : un suivi demandé ensuite glisse depuis elle.
 
@@ -73,19 +74,24 @@ Lance une animation de chemin de caméra.
 
 **Lève :** `CameraEmptyPathError` si `waypoints` est vide.
 
-#### `setBounds(box)`
+#### `setBounds(bounds)`
 
-Garde la caméra dans une boîte de l'espace monde. Passez `null` pour supprimer les limites.
+Garde la caméra dans le monde : donnez une boîte, ou les côtés qui l'arrêtent. `null` supprime les limites. L'option `bounds` de `use3DCamera` prend la même chose.
 
-- Une caméra perspective : sa place reste dans la boîte, en x, y et z. `holds` n'a aucun effet sur elle.
-- Une caméra orthographique : tout ce qu'elle montre reste dans la boîte en x et y (`holds: 'view'`, le défaut). Sur un axe où la vue n'est pas plus petite que la boîte, la caméra reste au milieu. Avec `holds: 'center'`, seule sa place est gardée : les bords de l'image peuvent montrer l'extérieur. En z, c'est toujours sa place qui est gardée.
+Les côtés sont `minX`, `maxX`, `minY`, `maxY`, `minZ` et `maxZ`, le `BoundsOpts3D` de `@gwenjs/camera-core`. Un côté absent est ouvert : `{ minY: 0 }` est un sol sans plafond. Écrivez une boîte ou des côtés, pas les deux : TypeScript refuse les deux dans un même objet.
+
+- Une caméra perspective : sa place reste à l'intérieur, en x, y et z. `holds` n'a aucun effet sur elle.
+- Une caméra orthographique : tout ce qu'elle montre reste à l'intérieur en x et y (`holds: 'view'`, le défaut). Entre deux côtés fermés qui ne sont pas plus éloignés que la vue, la caméra reste au milieu. Avec `holds: 'center'`, seule sa place est gardée : les bords de l'image peuvent montrer l'extérieur. En z, c'est toujours sa place qui est gardée.
 
 ```ts
 camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20 }) // la vue
 camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20, holds: 'center' })
+camera.setBounds({ minX: 0, maxX: 4000, minY: 0 }) // un sol, deux murs, pas de plafond
 ```
 
-Chaque appel remplace tout : un appel sans `holds` garde de nouveau la vue. Quand la taille de la vue n'est pas connue (pas de `ScreenPlugin`, un conteneur de taille 0), la place est gardée et camera-core avertit une fois en dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. La taille de la vue est celle d'une caméra qui n'est pas tournée.
+Chaque appel remplace tout : un côté absent est de nouveau ouvert, et sans `holds` la vue est de nouveau gardée. Quand la taille de la vue n'est pas connue (pas de `ScreenPlugin`, un conteneur de taille 0), la place est gardée et camera-core avertit une fois en dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. La taille de la vue est celle d'une caméra qui n'est pas tournée.
+
+**Lève :** [`CAMERA3D:INVALID_BOUNDS`](./errors.md#camera3d-invalid-bounds) en dev pour un côté qui n'est pas un nombre, ou infini du mauvais côté. Les limites d'avant restent.
 
 #### `setViewport(viewportId)`
 
@@ -240,6 +246,7 @@ interface Use3DCameraOpts {
   viewport?: string       // défaut : 'main'
   priority?: number       // défaut : 0
   position?: Vec3         // défaut : aucune, elle commence sur ce qu'elle suit
+  bounds?: Box | BoundsOpts3D & { holds?: 'view' | 'center' } // défaut : aucune
   projection?: {
     type: 'perspective' | 'orthographic'
     fov?: number          // défaut : Math.PI/3 (perspective)

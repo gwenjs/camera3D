@@ -10,10 +10,12 @@ import { getCurrentScope } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import {
   Camera,
+  CameraBounds,
   CameraErrorCodes,
   CameraViewportNotFoundError,
   setCameraViewport,
 } from "@gwenjs/camera-core";
+import { cameraBoundsOf } from "./bounds.js";
 import { applyClockOption, assertClockOption } from "./clock.js";
 import { installCamera3DExtension } from "./camera3d-extension-system.js";
 import { createCamera3DHandle } from "./camera3d-handle.js";
@@ -65,6 +67,7 @@ export const Camera3DPlugin = definePlugin(
           const isPerspective = proj?.type !== "orthographic";
           if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
             assertClockOption(opts.clock, "getCamera3dHandle");
+          const bounds = opts.bounds && cameraBoundsOf(opts.bounds, "getCamera3dHandle");
 
           // The camera belongs to the scope current at the call. Its cleanup is registered before
           // anything is written. Outside any scope, the camera lives until the engine stops.
@@ -93,6 +96,7 @@ export const Camera3DPlugin = definePlugin(
 
           setCameraViewport(engine, id, viewportId);
           applyClockOption(engine, id, opts.clock);
+          if (bounds) engine.addComponent(id, CameraBounds, bounds);
 
           return createCamera3DHandle(id, engine, log);
         },

@@ -18,6 +18,7 @@ const cam = use3DCamera({
     near: 0.1,                // default: 0.1 (perspective) | -1 (orthographic)
     far: 1000,                // default: 1000 (perspective) | 1 (orthographic)
   },
+  bounds: { minY: 0 },        // default: none, see setBounds()
 })
 ```
 
@@ -27,7 +28,7 @@ const cam = use3DCamera({
 - With no `position`, it starts on the first target it follows, `offset` and bounds included, then glides. A target spawned during an update is followed from the next step. A `lookAt` then aims from the new place; the very first pictures can look along -Z before it does.
 - With no `position`, nothing to follow and no path, it stays at the origin.
 
-In each case, [`setBounds()`](#setbounds-box) applies: the place of a perspective camera, or what an orthographic one shows, stays inside the box.
+In each case, the [bounds](#setbounds-bounds) apply from the first picture: the place of a perspective camera, or what an orthographic one shows, stays inside them.
 
 `setPosition()` also gives the camera a place, and so does `playPath()` or `orbit()` once a step has run: a later follow glides from it.
 
@@ -73,19 +74,24 @@ Start a camera path animation.
 
 **Throws:** `CameraEmptyPathError` if `waypoints` is empty.
 
-#### `setBounds(box)`
+#### `setBounds(bounds)`
 
-Keep the camera in a world-space box. Pass `null` to remove the bounds.
+Keep the camera in the world: give a box, or the sides that stop it. `null` removes the bounds. The `bounds` option of `use3DCamera` takes the same.
 
-- A perspective camera: its place stays in the box, on x, y and z. `holds` has no effect on it.
-- An orthographic camera: all that it shows stays in the box on x and y (`holds: 'view'`, the default). On an axis where the view is not smaller than the box, the camera stays at its middle. With `holds: 'center'`, only its place is held, so the edges of the picture can show the outside. On z, its place is held in both cases.
+The sides are `minX`, `maxX`, `minY`, `maxY`, `minZ` and `maxZ`, the `BoundsOpts3D` of `@gwenjs/camera-core`. A side left out is open: `{ minY: 0 }` is a floor with no ceiling. Write a box or sides, not both: TypeScript refuses the two in one object.
+
+- A perspective camera: its place stays inside, on x, y and z. `holds` has no effect on it.
+- An orthographic camera: all that it shows stays inside on x and y (`holds: 'view'`, the default). Between two closed sides that are not farther apart than the view, the camera stays at their middle. With `holds: 'center'`, only its place is held, so the edges of the picture can show the outside. On z, its place is held in both cases.
 
 ```ts
 camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20 }) // the view
 camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20, holds: 'center' })
+camera.setBounds({ minX: 0, maxX: 4000, minY: 0 }) // a floor, two walls, no ceiling
 ```
 
-Each call replaces the whole: one with no `holds` holds the view again. When the size of the view is not known (no `ScreenPlugin`, a container of size 0), the place is held and camera-core warns once in dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. The size of the view is the one of a camera that is not turned.
+Each call replaces the whole: a side left out is open again, and with no `holds` the view is held again. When the size of the view is not known (no `ScreenPlugin`, a container of size 0), the place is held and camera-core warns once in dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. The size of the view is the one of a camera that is not turned.
+
+**Throws:** [`CAMERA3D:INVALID_BOUNDS`](./errors.md#camera3d-invalid-bounds) in dev for a side that is not a number, or infinite on the wrong end. The bounds from before stay.
 
 #### `setViewport(viewportId)`
 
@@ -240,6 +246,7 @@ interface Use3DCameraOpts {
   viewport?: string       // default: 'main'
   priority?: number       // default: 0
   position?: Vec3         // default: none, it starts on what it follows
+  bounds?: Box | BoundsOpts3D & { holds?: 'view' | 'center' } // default: none
   projection?: {
     type: 'perspective' | 'orthographic'
     fov?: number          // default: Math.PI/3 (perspective)
