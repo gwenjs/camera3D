@@ -76,7 +76,7 @@ Start a camera path animation.
 
 #### `setBounds(bounds)`
 
-Keep the camera in the world: give a box, or the sides that stop it. `null` removes the bounds. The `bounds` option of `use3DCamera` takes the same.
+Keep the camera in the world: give a box, or the sides that stop it. `null` removes the bounds. The `bounds` option of `use3DCamera` takes the same box or sides.
 
 The sides are `minX`, `maxX`, `minY`, `maxY`, `minZ` and `maxZ`, the `BoundsOpts3D` of `@gwenjs/camera-core`. A side left out is open: `{ minY: 0 }` is a floor with no ceiling. Write a box or sides, not both: TypeScript refuses the two in one object.
 

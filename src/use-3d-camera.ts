@@ -32,7 +32,7 @@ import type { Camera3DHandle, Use3DCameraOpts } from "./types.js";
  * The camera entity is destroyed automatically when the enclosing context
  * (actor, scene, or system) is torn down via `onCleanup`.
  *
- * @param opts - Initial viewport, projection, priority, and position settings.
+ * @param opts - Initial viewport, projection, priority, position and bounds.
  * @returns A `Camera3DHandle` used to control the created camera entity.
  * @throws {CameraViewportNotFoundError} if the viewport is not registered.
  * @throws {GwenPluginNotFoundError} In dev, when camera-core is not installed.
