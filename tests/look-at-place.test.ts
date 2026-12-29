@@ -2,12 +2,14 @@
  * A look-at aims from the place that the camera has in the picture. Real engine, camera-core and
  * camera3D: each rotation is read in the pushed view.
  */
+import { addCameraAdjuster } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab, useTransform3D } from "#gwen/actor";
 import { onUpdate } from "#gwen/system";
 import { afterEach, describe, expect, it } from "vitest";
+import { Camera3DExtensionSystem } from "../src/camera3d-extension-system.js";
 import { Camera3DPlugin } from "../src/plugin.js";
 import {
   advanceFrames,
@@ -110,6 +112,24 @@ describe("a look-at aims from the place of the picture", () => {
   });
 });
 
+describe("a rotation written while a path ends", () => {
+  it.each([false, true])("in onComplete, it stays (setPosition() before it: %s)", async (moves) => {
+    const engine = await bootEngine();
+    const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
+    const onComplete = (): void => {
+      if (moves) camera.setPosition(1, 2, 3);
+      camera.setRotation(0.5, 0.25, 0);
+    };
+    camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }], {
+      onComplete,
+    });
+    await advanceFrames(engine, 1);
+    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+    await advanceFrames(engine, 2);
+    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+  });
+});
+
 describe("a verb called in onUpdate, during a path that looks at a point", () => {
   async function onPath() {
     const engine = await bootEngine();
@@ -129,6 +149,15 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
     expect(aimOf(engine)).toEqual([0.5, 0.25]);
   });
 
+  it("setPosition() alone: the camera keeps the aim that it had", async () => {
+    const { engine, camera } = await onPath();
+    const before = aimOf(engine);
+    inNextUpdate(engine, () => camera.setPosition(0, 50, 1));
+    await advanceFrames(engine, 1);
+    expect(viewOf(engine).position).toEqual({ x: 0, y: 50, z: 1 });
+    expect(aimOf(engine)).toEqual(before);
+  });
+
   it("playPath(): the first step looks at the point of the new path", async () => {
     const { engine, camera } = await onPath();
     const point = { x: 50, y: 5, z: 0 };
@@ -140,11 +169,29 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
   });
 });
 
+it("a path started in onUpdate looks at the point of its first waypoint, also when it is played again", async () => {
+  const engine = await bootEngine();
+  const camera = cameraOn(engine);
+  const place = { x: 10, y: 0, z: 0 };
+  const waypoints = [
+    { position: place, duration: 0, lookAt: ORIGIN },
+    { position: place, duration: 9, lookAt: { x: 20, y: 0, z: 0 } },
+  ];
+  for (let play = 0; play < 2; play += 1) {
+    inNextUpdate(engine, () => camera.playPath(waypoints));
+    await advanceFrames(engine, 1);
+    expect(aimOf(engine)).toEqual([0, 1.5708]);
+    await advanceFrames(engine, 2);
+    expect(aimOf(engine)).toEqual([0, -1.5708]);
+  }
+});
+
 it("a path of one step, started in onUpdate, does not take the lookAt of the path before it", async () => {
   const engine = await bootEngine();
   const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
-  camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }]);
-  await advanceFrames(engine, 2);
+  const end = { position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN };
+  camera.playPath([end, end]);
+  await advanceFrames(engine, 3);
   inNextUpdate(engine, () => camera.playPath([{ position: { x: 0, y: 0, z: 10 }, duration: 0 }]));
   await advanceFrames(engine, 1);
   expect(viewOf(engine).position).toEqual({ x: 0, y: 0, z: 10 });
@@ -211,13 +258,10 @@ describe("the look-at goes away with the plugin", () => {
     await advanceFrames(engine, 1);
     expect(aimOf(engine)).toEqual([0, 1.5708]);
 
-    const codes: string[] = [];
-    engine.errors.on((event) => codes.push(event.code));
     await engine.unuse("@gwenjs/camera3d");
     camera.setRotation(0.5, 0.25, 0);
     await advanceFrames(engine, 2);
     expect(aimOf(engine)).toEqual([0.5, 0.25]);
-    expect(codes).not.toContain("CORE:PLUGIN_RUNTIME_ERROR"); // an adjuster left there would throw
 
     const lost: EntityId[] = [];
     engine.hooks.hook("camera3d:look-at-lost", ({ targetId }) => void lost.push(targetId));
@@ -227,6 +271,53 @@ describe("the look-at goes away with the plugin", () => {
     await advanceFrames(engine, 3);
     expect(lost).toEqual([bare]);
   });
+});
+
+it("no adjuster is left once the plugin or the system is removed", async () => {
+  const engine = await bootEngine();
+  cameraOn(engine).lookAt({ x: -10, y: 0, z: 0 });
+  // camera-core gives one object to every adjuster: count who reads its `cameraId`.
+  let reads = 0;
+  let counts = false;
+  addCameraAdjuster(engine, "count", (camera) => {
+    if (counts) return;
+    counts = true;
+    let id = camera.cameraId;
+    Object.defineProperty(camera, "cameraId", {
+      get: () => {
+        reads += 1;
+        return id;
+      },
+      set: (next: EntityId) => {
+        id = next;
+      },
+    });
+  });
+  const readsOf = async (steps: number): Promise<number> => {
+    reads = 0;
+    await advanceFrames(engine, steps);
+    return reads;
+  };
+  await advanceFrames(engine, 1);
+  expect(await readsOf(5)).toBe(5);
+  await engine.unuse("@gwenjs/camera3d");
+  expect(await readsOf(5)).toBe(0);
+  await engine.use(Camera3DExtensionSystem());
+  expect(await readsOf(5)).toBe(5);
+  await engine.unuse("Camera3DExtensionSystem");
+  expect(await readsOf(5)).toBe(0);
+});
+
+it("a camera made active faces its target from the first step", async () => {
+  const engine = await bootEngine(); // nothing else reads a 3D pose
+  const [first, next] = [cameraOn(engine), cameraOn(engine)];
+  next.deactivate();
+  next.lookAt(targetAt(engine, { x: -10, y: 0, z: 0 }));
+  await advanceFrames(engine, 5);
+  first.deactivate();
+  next.activate();
+  await advanceFrames(engine, 1);
+  expect(aimOf(engine)).toEqual([0, 1.5708]);
 });
 
 describe("a lost target of a camera that is not live", () => {
