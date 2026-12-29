@@ -194,6 +194,41 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
   });
 });
 
+describe("a verb called in onWaypoint, when a path starts again", () => {
+  // The end of the path is a cut, or takes three steps.
+  it.each([0, 3 / 60])("setPosition(): the end of the path aims (%d s)", async (duration) => {
+    const engine = await bootEngine();
+    const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
+    const place = { x: 10, y: 0, z: 0 };
+    camera.playPath(
+      [
+        { position: { x: 0, y: 0, z: 10 }, duration: 2 / 60, lookAt: ORIGIN },
+        { position: place, duration, lookAt: { x: 20, y: 0, z: 0 } },
+      ],
+      { loop: true, onWaypoint: () => camera.setPosition(10, 0, 0) },
+    );
+    await advanceFrames(engine, 8);
+    expect(viewOf(engine).position).toEqual(place);
+    expect(aimOf(engine)).toEqual([0, -1.5708]);
+  });
+
+  it("playPath(): the new path aims from its own first step", async () => {
+    const engine = await bootEngine();
+    const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
+    const next = { position: { x: 0, y: 0, z: 50 }, duration: 0, lookAt: { x: 0, y: 0, z: 100 } };
+    camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }], {
+      loop: true,
+      onWaypoint: () => camera.playPath([next]),
+    });
+    await advanceFrames(engine, 1);
+    expect(viewOf(engine).position).toEqual({ x: 10, y: 0, z: 0 });
+    expect(aimOf(engine)).toEqual([0, 1.5708]);
+    await advanceFrames(engine, 1);
+    expect(viewOf(engine).position).toEqual(next.position);
+    expect(aimOf(engine)).toEqual(aim(next.position, next.lookAt));
+  });
+});
+
 it("the end of a path aims, also with an adjuster before the plugin that turns the camera", async () => {
   const engine = await bootEngine();
   await engine.unuse("@gwenjs/camera3d");
