@@ -68,6 +68,7 @@ export function use3DCamera(opts: Use3DCameraOpts = {}): Camera3DHandle {
     x: opts.position?.x ?? 0,
     y: opts.position?.y ?? 0,
     z: opts.position?.z ?? 0,
+    noPlace: opts.position ? 0 : 1, // 1: camera-core puts it on the first pose it follows
     rotX: 0,
     rotY: 0,
     rotZ: 0,

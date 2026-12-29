@@ -35,7 +35,11 @@ export interface Use3DCameraOpts {
   viewport?: string;
   /** Camera priority for conflict resolution. @default 0 */
   priority?: number;
-  /** Initial position. @default { x: 0, y: 0, z: 0 } */
+  /**
+   * Where the camera starts, the origin included; it then glides to what it follows. Omitted: the
+   * camera starts on the first target it follows, and stays at the origin until a follow or a path.
+   * Bounds still apply. An axis left out, in JavaScript or a data file, is 0.
+   */
   position?: Vec3;
   /** Projection configuration. @default perspective, fov = Math.PI/3, near = 0.1, far = 1000 */
   projection?: {

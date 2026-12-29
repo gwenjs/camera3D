@@ -10,7 +10,7 @@ import { use3DCamera } from '@gwenjs/camera3d'
 const cam = use3DCamera({
   viewport: 'main',           // défaut : 'main'
   priority: 0,                // défaut : 0
-  position: { x: 0, y: 0, z: 0 },
+  position: { x: 0, y: 5, z: 10 }, // défaut : aucune, voir plus bas
   projection: {
     type: 'perspective',      // 'perspective' | 'orthographic'
     fov: Math.PI / 3,         // perspective uniquement, défaut : Math.PI/3
@@ -20,6 +20,16 @@ const cam = use3DCamera({
   },
 })
 ```
+
+### Où la caméra commence
+
+- Avec une `position`, même l'origine, la caméra commence là, puis glisse vers ce qu'elle suit. Un axe absent vaut 0 : TypeScript demande les trois, c'est donc pour JavaScript et les fichiers de données.
+- Sans `position`, elle commence sur la première cible qu'elle suit, `offset` et limites compris, puis glisse. Une cible créée pendant une mise à jour est suivie dès le pas suivant. Un `lookAt` vise alors depuis la nouvelle place ; avant cela, les toutes premières images peuvent regarder vers -Z.
+- Sans `position`, sans rien à suivre et sans chemin, elle reste à l'origine.
+
+Dans tous les cas, `setBounds()` garde la caméra dans sa boîte.
+
+`setPosition()` donne aussi une place à la caméra, tout comme `playPath()` ou `orbit()` après un pas : un suivi demandé ensuite glisse depuis elle.
 
 **Retourne :** `Camera3DHandle`
 
@@ -35,12 +45,12 @@ Retourné par `use3DCamera()` et `Camera3dService.getCamera3dHandle()`.
 
 #### `follow(targetId, opts?)`
 
-Suit le transform 3D d'une entité, avec une caméra perspective ou orthographique. Un `Camera` sur la cible n'est pas lu. Supprime tout chemin, look-at et orbite actifs.
+Suit le transform 3D d'une entité, avec une caméra perspective ou orthographique. Un `Camera` sur la cible n'est pas lu. Supprime tout chemin, look-at et orbite actifs. Une caméra qui n'a [pas encore de place](#ou-la-camera-commence) commence sur la cible.
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `targetId` | `EntityId` | — | Entité à suivre. Elle doit être vivante et avoir un transform 3D. |
-| `opts.lerp` | `number` | `0.1` | Part de la distance parcourue par 1/60 s, de 0 à 1 (1 = instantané). Il dépend du temps : même vitesse à toute fréquence d'image. |
+| `opts.lerp` | `number` | `0.1` | Part de la distance parcourue par 1/60 s, de 0 à 1 (1 = instantané). Il dépend du temps : même vitesse à toute fréquence d'image. Le premier saut d'une caméra sans `position` ne l'utilise pas. |
 | `opts.offset` | `Vec3` | `{0,0,0}` | Distance gardée par rapport à la cible, en unités monde |
 | `opts.offsetSpace` | `"world" \| "heading"` | `"world"` | `"world"` garde le décalage sur les axes du monde. `"heading"` le tourne avec le lacet de la cible. L'avant est -Z, donc `z: 6` est 6 unités derrière elle. |
 
@@ -104,7 +114,7 @@ Suivi troisième personne : la caméra reste à `offset` de la cible. Par défau
 | `opts.offset` | `Vec3` | `{x:0,y:3,z:6}` | Décalage caméra depuis la cible |
 | `opts.offsetSpace` | `"world" \| "heading"` | `"heading"` | `"heading"` tourne le décalage avec la cible. `"world"` le garde sur les axes du monde. |
 | `opts.lookAt` | `EntityId \| Vec3` | — | Entité ou position à regarder |
-| `opts.lerp` | `number` | `0.08` | Part de la distance parcourue par 1/60 s, de 0 à 1 |
+| `opts.lerp` | `number` | `0.08` | Part de la distance parcourue par 1/60 s, de 0 à 1. Le premier saut d'une caméra sans `position` ne l'utilise pas. |
 
 #### `firstPerson(targetId, opts?)`
 
@@ -168,7 +178,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Exécute la frame d'orbite, de visée et de chemin sur `engine:before-update` et enregistre le `Camera3dService` sous `'camera3d'`.
+Exécute la frame d'orbite, de visée et de chemin sur `engine:before-update`, la première visée d'une caméra sans `position` sur `engine:update`, et enregistre le `Camera3dService` sous `'camera3d'`.
 
 ---
 
@@ -217,7 +227,7 @@ Il est émis une fois par caméra et par cible. Une caméra qui a un `lookAt` et
 interface Use3DCameraOpts {
   viewport?: string       // défaut : 'main'
   priority?: number       // défaut : 0
-  position?: Vec3
+  position?: Vec3         // défaut : aucune, elle commence sur ce qu'elle suit
   projection?: {
     type: 'perspective' | 'orthographic'
     fov?: number          // défaut : Math.PI/3 (perspective)
