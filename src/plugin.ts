@@ -1,7 +1,7 @@
 /**
  * @file Camera3D plugin factory.
  *
- * Runs the camera3d extension frame (orbit, look-at and path transformations)
+ * Installs the camera3d extension (orbit, look-at, fov and `lookAt` of a path waypoint)
  * and registers the Camera3dService under 'camera3d'.
  */
 

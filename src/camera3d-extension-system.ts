@@ -40,7 +40,7 @@ import {
   getCameraTargetReader,
   getRealClockCameras,
 } from "@gwenjs/camera-core";
-import type { AdjustedCamera, CameraWaypoint } from "@gwenjs/camera-core";
+import type { AdjustedCamera, CameraPathData, CameraWaypoint } from "@gwenjs/camera-core";
 import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
 import type { TransformSample3D, EntityId, GwenPluginEngine } from "@gwenjs/schema";
@@ -77,6 +77,13 @@ interface Loss {
   frame: number;
 }
 
+/** The waypoint that a camera plays in a step, its path, and its rotation before the pass. */
+interface Played {
+  path: CameraPathData;
+  waypoint: CameraWaypoint;
+  rotation: readonly number[];
+}
+
 /** One `camera3d:look-at-lost` payload, emitted when the pass ends. */
 interface LookAtLost {
   cameraId: EntityId;
@@ -101,11 +108,13 @@ function lostReason(status: CameraTargetStatus): LookAtLost["reason"] | undefine
 function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
   const orbitQuery = createQuery([Camera, OrbitBehavior]);
   const pathQuery = createQuery([Camera, CameraPath]);
+  const lookAtQuery = createQuery([LookAtTarget]);
   const lookAts = useComponentLookup(LookAtTarget);
   const paths = useComponentLookup(CameraPath);
-  // The waypoint that each camera plays in this step: the pass moves on to the next one, or ends
-  // the path, before the look-at.
-  const played = new Map<EntityId, CameraWaypoint>();
+  // By camera, for this step: the pass moves on to the next waypoint, or ends the path, before the
+  // look-at.
+  const played = new Map<EntityId, Played>();
+  let posed = false;
   const targets = getCameraTargetReader(engine);
   // One pose for the whole pass: `read` overwrites it, nothing is allocated per camera.
   const pose: TransformSample3D = {
@@ -222,30 +231,45 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
 
       for (let row = 0; row < chunk.count; row += 1) {
         const id = chunk.entityId(row);
-        const wp = getCameraPath(engine, id)?.waypoints[uncheckedAt(path.index, row)];
-        if (!wp) continue;
-        played.set(id, wp);
-        if (wp.fov !== undefined) cam.fov[row] = wp.fov;
+        const data = getCameraPath(engine, id);
+        const waypoint = data?.waypoints[uncheckedAt(path.index, row)];
+        if (!data || !waypoint) continue;
+        const rotation = [cam.rotX, cam.rotY, cam.rotZ].map((axis) => uncheckedAt(axis, row));
+        played.set(id, { path: data, waypoint, rotation });
+        if (waypoint.fov !== undefined) cam.fov[row] = waypoint.fov;
+      }
+    }
+
+    // The core keeps the 3D poses from the first target read. Read one now, also for a camera that
+    // is not active, so that its first pass finds the pose.
+    if (posed) return;
+    for (const chunk of lookAtQuery) {
+      for (let row = 0; row < chunk.count; row += 1) {
+        const { index, generation } = chunk.get(LookAtTarget).entityId;
+        const status = targets.read3D(uncheckedAt(index, row), uncheckedAt(generation, row), pose);
+        if (status <= CameraTargetStatus.Pending) posed = true;
       }
     }
   };
 
-  /** The waypoint whose `lookAt` turns the camera `id`, undefined when it plays no path. */
-  const waypointOf = (id: EntityId): CameraWaypoint | undefined => {
+  /** The waypoint whose `lookAt` turns `camera`, undefined when no path turns it. */
+  const waypointOf = (id: EntityId, camera: AdjustedCamera): CameraWaypoint | undefined => {
     const at = paths.locate(entityIndex(id), entityGeneration(id));
     if (at < 0) return undefined;
-    const wp = played.get(id);
-    const waypoints = getCameraPath(engine, id)?.waypoints;
-    // A path that ended in this pass has no data and a progress of 1. One that a verb stopped has no
-    // data either, and stays under 1: it turns the camera no more.
-    if (waypoints === undefined)
-      return uncheckedAt(paths.columns.progress, at) === 1 ? wp : undefined;
-    // A path that does not hold `wp` began after `before`.
-    return wp && waypoints.includes(wp) ? wp : waypoints[uncheckedAt(paths.columns.index, at)];
+    const path = getCameraPath(engine, id);
+    const last = played.get(id);
+    // A path that began after `before` is on its first waypoint in this pass.
+    if (path) return path === last?.path ? last.waypoint : path.waypoints[0];
+    // No data: the path ended in this pass (progress 1), or a verb stopped it. The end aims, unless
+    // something turned the camera since `before`: a `setRotation()` in `onComplete`.
+    if (!last || uncheckedAt(paths.columns.progress, at) !== 1) return undefined;
+    const now = [camera.rotX, camera.rotY, camera.rotZ];
+    return now.every((angle, axis) => angle === last.rotation[axis]) ? last.waypoint : undefined;
   };
 
   addCameraAdjuster(engine, "@gwenjs/camera3d", (camera) => {
     const id = camera.cameraId;
+    const waypoint = waypointOf(id, camera); // first: it reads the rotation that the look-at writes
     const at = lookAts.locate(entityIndex(id), entityGeneration(id));
     if (at >= 0) {
       const { entityId, fixedX, fixedY, fixedZ, syncRotation } = lookAts.columns;
@@ -267,14 +291,15 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
       }
     }
 
-    const target = waypointOf(id)?.lookAt;
+    const target = waypoint?.lookAt;
     if (typeof target === "bigint") {
       const { index, generation } = unpackEntityId(target);
       if (read(id, index, generation, pathLosses)) aim(camera, pose);
     } else if (target !== undefined) aim(camera, target);
   });
 
-  // After the loop on the cameras, where a handler can change the world at once.
+  // With camera-core installed first, this runs after its loop on the cameras, where a handler can
+  // change the world at once. Installed after, a loss is told at the next step.
   const after = (): void => {
     if (lookAtLosses.size > 0) lookAtLosses.forEach(dropStale);
     if (pathLosses.size > 0) pathLosses.forEach(dropStale);
