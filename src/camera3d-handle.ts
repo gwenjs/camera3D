@@ -93,6 +93,8 @@ export function createCamera3DHandle(
           maxX: box.x + box.width,
           maxY: box.y + box.height,
           maxZ: box.z + box.depth,
+          // Always written: `addComponent` keeps a field that it does not get.
+          holds: box.holds === "center" ? 1 : 0,
         });
       }
       aimFirst(engine, id);

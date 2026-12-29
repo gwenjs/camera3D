@@ -27,7 +27,7 @@ const cam = use3DCamera({
 - Sans `position`, elle commence sur la première cible qu'elle suit, `offset` et limites compris, puis glisse. Une cible créée pendant une mise à jour est suivie dès le pas suivant. Un `lookAt` vise alors depuis la nouvelle place ; avant cela, les toutes premières images peuvent regarder vers -Z.
 - Sans `position`, sans rien à suivre et sans chemin, elle reste à l'origine.
 
-Dans tous les cas, `setBounds()` garde la caméra dans sa boîte.
+Dans tous les cas, [`setBounds()`](#setbounds-box) s'applique : la place d'une caméra perspective, ou ce que montre une caméra orthographique, reste dans la boîte.
 
 `setPosition()` donne aussi une place à la caméra, tout comme `playPath()` ou `orbit()` après un pas : un suivi demandé ensuite glisse depuis elle.
 
@@ -75,7 +75,17 @@ Lance une animation de chemin de caméra.
 
 #### `setBounds(box)`
 
-Contraint le déplacement de la caméra dans un cube en espace monde. Passez `null` pour supprimer les limites.
+Garde la caméra dans une boîte de l'espace monde. Passez `null` pour supprimer les limites.
+
+- Une caméra perspective : sa place reste dans la boîte, en x, y et z. `holds` n'a aucun effet sur elle.
+- Une caméra orthographique : tout ce qu'elle montre reste dans la boîte en x et y (`holds: 'view'`, le défaut). Sur un axe où la vue n'est pas plus petite que la boîte, la caméra reste au milieu. Avec `holds: 'center'`, seule sa place est gardée : les bords de l'image peuvent montrer l'extérieur. En z, c'est toujours sa place qui est gardée.
+
+```ts
+camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20 }) // la vue
+camera.setBounds({ x: 0, y: 0, z: -10, width: 4000, height: 2000, depth: 20, holds: 'center' })
+```
+
+Chaque appel remplace tout : un appel sans `holds` garde de nouveau la vue. Quand la taille de la vue n'est pas connue (pas de `ScreenPlugin`, un conteneur de taille 0), la place est gardée et camera-core avertit une fois en dev, `CAMERA:BOUNDS_NO_VIEW_SIZE`. La taille de la vue est celle d'une caméra qui n'est pas tournée.
 
 #### `setViewport(viewportId)`
 
@@ -246,6 +256,7 @@ interface Use3DCameraOpts {
 interface Box {
   x: number; y: number; z: number
   width: number; height: number; depth: number
+  holds?: 'view' | 'center' // orthographique seulement, 'view' par défaut
 }
 ```
 
