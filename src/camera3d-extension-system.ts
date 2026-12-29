@@ -2,10 +2,9 @@
 /**
  * @file Camera3DExtensionSystem — applies look-at and orbit transforms.
  *
- * Runs on `engine:before-update` (`dt` in seconds), through `onBeforeUpdate` for the system and
- * `engine.hooks` for the plugin, so Camera.rotX/Y/Z and Camera.x/y/z are ready when CameraSystem
- * runs in `onAfterUpdate`. The first aim of a camera with no place (`first-aim.ts`) runs on
- * `engine:update`.
+ * The orbit and the fov of a path run on `engine:before-update` (`dt` in seconds), so they are ready
+ * when CameraSystem runs in `onAfterUpdate`. The look-at runs inside CameraSystem, as a camera
+ * adjuster: it aims from the place that the camera has in this pass, whatever gave it.
  *
  * Rotation convention (the one `writeCameraViews` reads): rotation (0, 0, 0) looks toward -Z, the
  * Euler order is YXZ, and a positive rotX pitches the view up.
@@ -21,10 +20,18 @@
  *   z = target.z + radius * cos(angle) * cos(elevation)
  */
 
-import { defineSystem, onBeforeUpdate, onUpdate, useQuery } from "#gwen/system";
-import { createEntityId, unpackEntityId } from "@gwenjs/schema";
+import {
+  defineSystem,
+  onAfterUpdate,
+  onBeforeUpdate,
+  useComponentLookup,
+  useQuery,
+} from "#gwen/system";
+import { uncheckedAt } from "@gwenjs/kit";
+import { createEntityId, entityGeneration, entityIndex, unpackEntityId } from "@gwenjs/schema";
 import { useEngine } from "#gwen/core";
 import {
+  addCameraAdjuster,
   Camera,
   CameraFollowTargetNoTransformError,
   CameraPath,
@@ -33,11 +40,11 @@ import {
   getCameraTargetReader,
   getRealClockCameras,
 } from "@gwenjs/camera-core";
+import type { AdjustedCamera, CameraWaypoint } from "@gwenjs/camera-core";
 import { quatToEuler } from "@gwenjs/math";
 import type { Vec3 } from "@gwenjs/math";
 import type { TransformSample3D, EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
-import { createFirstAimFrame } from "./first-aim.js";
 
 function normalize(x: number, y: number, z: number): [number, number, number] {
   const len = Math.sqrt(x * x + y * y + z * z);
@@ -45,23 +52,32 @@ function normalize(x: number, y: number, z: number): [number, number, number] {
   return [x / len, y / len, z / len];
 }
 
+/** Turns `camera`. A turn that is not a number (a `NaN` in a point or a pose) keeps the last one. */
+function turn(camera: AdjustedCamera, x: number, y: number, z: number): void {
+  if (!Number.isFinite(x + y + z)) return;
+  camera.rotX = x;
+  camera.rotY = y;
+  camera.rotZ = z;
+}
+
+/** Turns `camera` toward `point` from its place in this pass. The roll stays. */
+function aim(camera: AdjustedCamera, point: Vec3): void {
+  const [x, y, z] = normalize(point.x - camera.x, point.y - camera.y, point.z - camera.z);
+  turn(camera, Math.asin(y), Math.atan2(-x, -z), camera.rotZ);
+}
+
 /** Same signature as `engine.createQuery` and `useQuery`. */
 export type CreateQuery = GwenPluginEngine["createQuery"];
-
-/** The rows of a camera chunk: `read` asks the camera id only when it finds a loss. */
-interface CameraRows {
-  entityId(row: number): EntityId;
-}
 
 /** The lost target a camera already told about. */
 interface Loss {
   index: number;
   generation: number;
-  /** Last frame the camera still looked at it: an older record is dropped when the frame ends. */
+  /** Last pass the camera still looked at it: an older record is dropped when the pass ends. */
   frame: number;
 }
 
-/** One `camera3d:look-at-lost` payload, emitted when the frame ends. */
+/** One `camera3d:look-at-lost` payload, emitted when the pass ends. */
 interface LookAtLost {
   cameraId: EntityId;
   targetId: EntityId;
@@ -77,19 +93,21 @@ function lostReason(status: CameraTargetStatus): LookAtLost["reason"] | undefine
 }
 
 /**
- * Builds the three queries (orbit, look-at, path) with `createQuery` and returns the frame that
- * transforms them. A look-at target is read through the camera-core target reader: its pose is the
- * 3D transform, never its `Camera`. `dt` is in seconds.
+ * Adds the look-at of the cameras (component and path waypoint) and returns the two frames of the
+ * extension: `before` moves the orbits and sets the fov of the paths, `after` tells the lost
+ * targets. A target is read through the camera-core target reader: its pose is the 3D transform,
+ * never its `Camera`. Call it where a scope is current: the look-at goes away with that scope.
  */
-function createExtensionFrame(
-  engine: GwenPluginEngine,
-  createQuery: CreateQuery,
-): (dt: number) => void {
+function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
   const orbitQuery = createQuery([Camera, OrbitBehavior]);
-  const lookAtQuery = createQuery([Camera, LookAtTarget]);
   const pathQuery = createQuery([Camera, CameraPath]);
+  const lookAts = useComponentLookup(LookAtTarget);
+  const paths = useComponentLookup(CameraPath);
+  // The waypoint that each camera plays in this step: the pass moves on to the next one, or ends
+  // the path, before the look-at.
+  const played = new Map<EntityId, CameraWaypoint>();
   const targets = getCameraTargetReader(engine);
-  // One pose for the whole frame: `read` overwrites it, nothing is allocated per camera.
+  // One pose for the whole pass: `read` overwrites it, nothing is allocated per camera.
   const pose: TransformSample3D = {
     x: 0,
     y: 0,
@@ -110,8 +128,8 @@ function createExtensionFrame(
   let frame = 0;
 
   /**
-   * Reads the 3D pose of the entity `index, generation`, target of the camera at `row` of `rows`,
-   * into `pose`. Returns true when `pose` holds it; on false the caller keeps the rotation.
+   * Reads the 3D pose of the entity `index, generation`, target of `cameraId`, into `pose`. Returns
+   * true when `pose` holds it; on false the caller keeps the rotation.
    * A destroyed target or a recycled slot (`Gone`), a live entity with no 3D transform
    * (`NoTransform`) and a pooled actor its pool released (`Dormant`) are a loss, told once per
    * camera, source and target in `losses`, the map of the source (look-at or path) that asks: a
@@ -121,8 +139,7 @@ function createExtensionFrame(
    * committed yet (`Pending`) or a status this version does not know is not a loss.
    */
   const read = (
-    rows: CameraRows,
-    row: number,
+    cameraId: EntityId,
     index: number,
     generation: number,
     losses: Map<EntityId, Loss>,
@@ -132,7 +149,6 @@ function createExtensionFrame(
     const reason = lostReason(status);
     // Pending, or a status this version does not know: not a loss.
     if (reason === undefined) return false;
-    const cameraId = rows.entityId(row);
     const record = losses.get(cameraId);
     if (record !== undefined && record.index === index && record.generation === generation) {
       // Already told: the camera still looks at it.
@@ -158,9 +174,7 @@ function createExtensionFrame(
   const real = getRealClockCameras(engine);
 
   // `dt` is in seconds: the simulation step, 0 while the game is held or at `timeScale` 0.
-  return (dt) => {
-    frame += 1;
-
+  const before = (dt: number): void => {
     // ── OrbitBehavior ────────────────────────────────────────────────────────
 
     for (const chunk of orbitQuery) {
@@ -199,137 +213,103 @@ function createExtensionFrame(
       }
     }
 
-    // ── LookAtTarget ─────────────────────────────────────────────────────────
+    // ── CameraPath — fov of the waypoint ─────────────────────────────────────
 
-    for (const chunk of lookAtQuery) {
-      let lookAt = chunk.get(LookAtTarget);
-      let cam = chunk.get(Camera);
-
-      for (let row = 0; row < chunk.count; row += 1) {
-        let tx: number;
-        let ty: number;
-        let tz: number;
-
-        const index = lookAt.entityId.index[row]!;
-        const generation = lookAt.entityId.generation[row]!;
-
-        if (index === NO_TARGET.index && generation === NO_TARGET.generation) {
-          tx = lookAt.fixedX[row]!;
-          ty = lookAt.fixedY[row]!;
-          tz = lookAt.fixedZ[row]!;
-        } else {
-          const found = read(chunk, row, index, generation, lookAtLosses);
-          // A read can touch wasm memory and detach the views taken before it: take the chunk
-          // views again after it, whatever it returned.
-          lookAt = chunk.get(LookAtTarget);
-          cam = chunk.get(Camera);
-          // Target lost or pose not committed yet: the rotation stays as it is.
-          if (!found) continue;
-          if (lookAt.syncRotation[row] === 1) {
-            // first-person: copy pitch, yaw and roll of the target transform (YXZ, like the view)
-            const turn = quatToEuler({ x: pose.qx, y: pose.qy, z: pose.qz, w: pose.qw });
-            cam.rotX[row] = turn.x;
-            cam.rotY[row] = turn.y;
-            cam.rotZ[row] = turn.z;
-            continue;
-          }
-          tx = pose.x;
-          ty = pose.y;
-          tz = pose.z;
-        }
-
-        const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
-        cam.rotY[row] = Math.atan2(-nx, -nz);
-        cam.rotX[row] = Math.asin(ny);
-      }
-    }
-
-    // ── CameraPath — 3D waypoint look-at and fov ─────────────────────────────
-
+    played.clear();
     for (const chunk of pathQuery) {
-      let path = chunk.get(CameraPath);
-      let cam = chunk.get(Camera);
+      const path = chunk.get(CameraPath);
+      const cam = chunk.get(Camera);
 
       for (let row = 0; row < chunk.count; row += 1) {
-        const pathData = getCameraPath(engine, chunk.entityId(row));
-        if (!pathData) continue;
-
-        const wp = pathData.waypoints[path.index[row]!];
+        const id = chunk.entityId(row);
+        const wp = getCameraPath(engine, id)?.waypoints[uncheckedAt(path.index, row)];
         if (!wp) continue;
+        played.set(id, wp);
+        if (wp.fov !== undefined) cam.fov[row] = wp.fov;
+      }
+    }
+  };
 
-        // Apply fov interpolation if the waypoint declares one
-        if (wp.fov !== undefined) {
-          cam.fov[row] = wp.fov;
-        }
+  /** The waypoint whose `lookAt` turns the camera `id`, undefined when it plays no path. */
+  const waypointOf = (id: EntityId): CameraWaypoint | undefined => {
+    const at = paths.locate(entityIndex(id), entityGeneration(id));
+    if (at < 0) return undefined;
+    const wp = played.get(id);
+    const waypoints = getCameraPath(engine, id)?.waypoints;
+    // A path that ended in this pass has no data and a progress of 1. One that a verb stopped has no
+    // data either, and stays under 1: it turns the camera no more.
+    if (waypoints === undefined)
+      return uncheckedAt(paths.columns.progress, at) === 1 ? wp : undefined;
+    // A path that does not hold `wp` began after `before`.
+    return wp && waypoints.includes(wp) ? wp : waypoints[uncheckedAt(paths.columns.index, at)];
+  };
 
-        // Apply look-at if the waypoint declares one
-        if (wp.lookAt !== undefined) {
-          const target = wp.lookAt;
-          let tx: number;
-          let ty: number;
-          let tz: number;
-
-          if (typeof target === "bigint") {
-            const { index, generation } = unpackEntityId(target);
-            const found = read(chunk, row, index, generation, pathLosses);
-            // Same as the look-at loop: take the chunk views again after the read.
-            path = chunk.get(CameraPath);
-            cam = chunk.get(Camera);
-            // Target lost or pose not committed yet: the rotation stays as it is.
-            if (!found) continue;
-            tx = pose.x;
-            ty = pose.y;
-            tz = pose.z;
-          } else {
-            tx = (target as Vec3).x;
-            ty = (target as Vec3).y;
-            tz = (target as Vec3).z;
-          }
-
-          const [nx, ny, nz] = normalize(tx - cam.x[row]!, ty - cam.y[row]!, tz - cam.z[row]!);
-          cam.rotY[row] = Math.atan2(-nx, -nz);
-          cam.rotX[row] = Math.asin(ny);
-        }
+  addCameraAdjuster(engine, "@gwenjs/camera3d", (camera) => {
+    const id = camera.cameraId;
+    const at = lookAts.locate(entityIndex(id), entityGeneration(id));
+    if (at >= 0) {
+      const { entityId, fixedX, fixedY, fixedZ, syncRotation } = lookAts.columns;
+      const index = uncheckedAt(entityId.index, at);
+      const generation = uncheckedAt(entityId.generation, at);
+      const copies = uncheckedAt(syncRotation, at) === 1; // read now: `read` can detach the columns
+      if (index === NO_TARGET.index && generation === NO_TARGET.generation) {
+        aim(camera, {
+          x: uncheckedAt(fixedX, at),
+          y: uncheckedAt(fixedY, at),
+          z: uncheckedAt(fixedZ, at),
+        });
+      } else if (read(id, index, generation, lookAtLosses)) {
+        if (copies) {
+          // first-person: copy pitch, yaw and roll of the target transform (YXZ, like the view)
+          const { x, y, z } = quatToEuler({ x: pose.qx, y: pose.qy, z: pose.qz, w: pose.qw });
+          turn(camera, x, y, z);
+        } else aim(camera, pose);
       }
     }
 
-    // ── Look-at targets lost this frame ──────────────────────────────────────
+    const target = waypointOf(id)?.lookAt;
+    if (typeof target === "bigint") {
+      const { index, generation } = unpackEntityId(target);
+      if (read(id, index, generation, pathLosses)) aim(camera, pose);
+    } else if (target !== undefined) aim(camera, target);
+  });
 
+  // After the loop on the cameras, where a handler can change the world at once.
+  const after = (): void => {
     if (lookAtLosses.size > 0) lookAtLosses.forEach(dropStale);
     if (pathLosses.size > 0) pathLosses.forEach(dropStale);
-    for (const lost of lostEvents) {
+    frame += 1;
+    if (lostEvents.length === 0) return;
+    for (const lost of lostEvents.splice(0)) {
       void engine.hooks.callHook("camera3d:look-at-lost", lost);
     }
-    lostEvents.length = 0;
   };
+
+  return { before, after };
 }
 
 /**
- * Registers the extension frame on `engine.hooks`, for a plugin `setup`. The scoped hooks of the
- * setup engine remove it on `unuse` and on `stop`.
+ * Registers the extension on `engine.hooks`, for a plugin `setup`. The scoped hooks of the setup
+ * engine remove it on `unuse` and on `stop`.
  */
 export function installCamera3DExtension(engine: GwenPluginEngine): void {
   // The plugin queries live until `engine:stop` (no public release API).
-  engine.hooks.hook(
-    "engine:before-update",
-    createExtensionFrame(engine, (components, key) => engine.createQuery(components, key)),
+  const { before, after } = createExtension(engine, (components, key) =>
+    engine.createQuery(components, key),
   );
-  engine.hooks.hook(
-    "engine:update",
-    createFirstAimFrame(engine, (components, key) => engine.createQuery(components, key)),
-  );
+  engine.hooks.hook("engine:before-update", before);
+  engine.hooks.hook("engine:after-update", after);
 }
 
 /**
  * 3D camera extension system.
  *
- * Processes `OrbitBehavior`, `LookAtTarget`, and camera path waypoint look-at transformations
- * before the main `CameraSystem` runs. Computes rotation and position for orbiting and
- * look-at cameras each frame. The three loops are chunk loops: they read and write the
- * component columns in place.
+ * Moves the cameras with an `OrbitBehavior` before the main `CameraSystem` runs, and turns those with
+ * a `LookAtTarget` or a path waypoint `lookAt` inside it, once they have their place.
  */
 export const Camera3DExtensionSystem = defineSystem("Camera3DExtensionSystem", () => {
   const engine = useEngine();
-  onBeforeUpdate(createExtensionFrame(engine, useQuery));
-  onUpdate(createFirstAimFrame(engine, useQuery));
+  const { before, after } = createExtension(engine, useQuery);
+  onBeforeUpdate(before);
+  onAfterUpdate(after);
 });

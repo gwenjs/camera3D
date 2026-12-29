@@ -25,7 +25,6 @@ import type { FollowOpts } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { cameraBoundsOf } from "./bounds.js";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
-import { aimFirst } from "./first-aim.js";
 import type { Bounds, Camera3DHandle } from "./types.js";
 
 /**
@@ -86,7 +85,6 @@ export function createCamera3DHandle(
     setBounds(bounds: Bounds | null) {
       if (bounds === null) engine.removeComponent(id, CameraBounds);
       else engine.addComponent(id, CameraBounds, cameraBoundsOf(bounds, "setBounds"));
-      aimFirst(engine, id);
     },
 
     setViewport(viewportId) {
@@ -106,7 +104,6 @@ export function createCamera3DHandle(
     activate() {
       const cam = engine.getComponent(id, Camera)!;
       engine.addComponent(id, Camera, { ...cam, active: 1 });
-      aimFirst(engine, id);
     },
     deactivate() {
       const cam = engine.getComponent(id, Camera)!;
@@ -142,7 +139,6 @@ export function createCamera3DHandle(
             syncRotation: 0,
           });
         }
-        aimFirst(engine, id);
       } else {
         engine.removeComponent(id, LookAtTarget);
       }
@@ -163,7 +159,6 @@ export function createCamera3DHandle(
         fixedZ: 0,
         syncRotation: 1,
       });
-      aimFirst(engine, id);
     },
 
     orbit(opts) {
@@ -217,7 +212,6 @@ export function createCamera3DHandle(
           syncRotation: 0,
         });
       }
-      aimFirst(engine, id);
     },
 
     setRotation(x, y, z) {

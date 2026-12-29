@@ -25,7 +25,7 @@ const cam = use3DCamera({
 ### Where the camera starts
 
 - With a `position`, the origin included, the camera starts there, then glides to what it follows. An axis left out is 0: TypeScript asks for the three, so this is for JavaScript and data files.
-- With no `position`, it starts on the first target it follows, `offset` and bounds included, then glides. A target spawned during an update is followed from the next step. A `lookAt` then aims from the new place; the very first pictures can look along -Z before it does.
+- With no `position`, it starts on the first target it follows, `offset` and bounds included, then glides. A target spawned during an update is followed from the next step. A `lookAt` aims from the place of each picture, the first one included. A `lookAt` target spawned during an update is faced from the next step.
 - With no `position`, nothing to follow and no path, it stays at the origin.
 
 In each case, the [bounds](#setbounds-bounds) apply from the first picture: the place of a perspective camera, or what an orthographic one shows, stays inside them.
@@ -196,7 +196,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Runs the orbit, look-at and path frame on `engine:before-update`, the first aim of a camera with no `position` on `engine:update`, and registers the `Camera3dService` under `'camera3d'`.
+Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`.
 
 ---
 
@@ -219,7 +219,7 @@ const handle = service.getCamera3dHandle(opts?)
 
 ### `camera3d:look-at-lost`
 
-Fired after the look-at frame when a camera loses the entity it looks at (`lookAt`, `firstPerson` or a path waypoint `lookAt`). The camera keeps its last rotation.
+Fired on `engine:after-update` when an active camera loses the entity it looks at (`lookAt`, `firstPerson` or a path waypoint `lookAt`). The camera keeps its last rotation.
 
 ```ts
 engine.hooks.hook('camera3d:look-at-lost', ({ cameraId, targetId, reason }) => {
