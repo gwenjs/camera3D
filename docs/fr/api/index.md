@@ -80,7 +80,9 @@ Lance un chemin : la caméra va vers un point de passage à la fois, sur sa `dur
 | `fov`, `zoom` | Va vers cette valeur : `fov` en radians pour une caméra perspective, `zoom` pour une orthographique. |
 | `easing` | Courbe le déplacement, la rotation et le `fov` ou le `zoom`. Par défaut `linear`. |
 
-Un champ absent ne change pas la caméra. `onWaypoint(index)` s'exécute pour chaque point atteint, le dernier aussi, puis `onComplete` si le chemin ne boucle pas. Ils s'exécutent une fois les caméras du pas placées : ce qu'ils changent se voit au pas suivant, tout ensemble. Un chemin lancé dans `onComplete` se joue. Plus de détails dans [chemins de caméra](https://gwenjs.github.io/gwen/fr/api/camera-core#camera-paths).
+Un champ absent ne change pas la caméra. `onWaypoint(index)` s'exécute pour chaque point atteint, le dernier aussi, puis `onComplete` si le chemin ne boucle pas. Ils s'exécutent une fois les caméras du pas placées : ce qu'ils changent se voit au pas suivant, tout ensemble. Un chemin lancé dans `onComplete` se joue.
+
+Dans une pause (`timeScale` 0, ou une simulation suspendue), un chemin en cours garde la dernière visée de la caméra, même si la cible de son `lookAt` bouge. Un chemin lancé dans la pause vise une fois, puis garde cette visée. Un `setRotation()` fait dans la pause se voit. Le premier pas qui a du temps vise de nouveau le `lookAt`. Avec `clock: "real"`, le chemin continue. Plus de détails dans [chemins de caméra](https://gwenjs.github.io/gwen/fr/api/camera-core#camera-paths).
 
 **Lève :** `CameraEmptyPathError` si `waypoints` est vide.
 
