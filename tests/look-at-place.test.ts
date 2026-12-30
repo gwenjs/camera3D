@@ -2,8 +2,9 @@
  * A look-at aims from the place that the camera has in the picture. Real engine, camera-core and
  * camera3D: each rotation is read in the pushed view.
  */
-import { addCameraAdjuster } from "@gwenjs/camera-core";
+import { addCameraAdjuster, Camera } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
+import { createEntityId } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab, useTransform3D } from "#gwen/actor";
@@ -308,10 +309,10 @@ describe("each camera has its own look-at", () => {
     const codes: string[] = [];
     engine.errors.on((event) => codes.push(event.code));
     engine.inject("viewportManager").set("side", { x: 0, y: 0, width: 1, height: 1 });
-    // Entity 0 is not a camera here: the core can give it the id of another one, so the view is lost.
-    // https://github.com/gwenjs/gwen/issues/2203
-    engine.createEntity();
     const [camera, side] = [cameraOn(engine), cameraOn(engine, { viewport: "side" })];
+    // Entity 0 is a camera: the core lost its view when `side` gained its look-at.
+    // https://github.com/gwenjs/gwen/issues/2203
+    expect(engine.hasComponent(createEntityId(0, 0), Camera)).toBe(true);
     camera.lookAt({ x: -10, y: 0, z: 0 });
     await advanceFrames(engine, 1);
     camera.lookAt({ x: Number.NaN, y: 0, z: 0 });
