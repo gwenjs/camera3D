@@ -80,7 +80,9 @@ Start a camera path: the camera goes to one waypoint at a time, over its `durati
 | `fov`, `zoom` | Goes to this value: `fov` in radians for a perspective camera, `zoom` for an orthographic one. |
 | `easing` | Curves the move, the turn and the `fov` or `zoom`. Default `linear`. |
 
-A field left out does not change the camera. `onWaypoint(index)` runs for each waypoint reached, the last one too, then `onComplete` if the path does not loop. They run once the cameras of the step are placed: what they change is seen at the next step, all together. A path started in `onComplete` plays. More in [camera paths](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
+A field left out does not change the camera. `onWaypoint(index)` runs for each waypoint reached, the last one too, then `onComplete` if the path does not loop. They run once the cameras of the step are placed: what they change is seen at the next step, all together. A path started in `onComplete` plays.
+
+In a pause (`timeScale` 0, or a held simulation), a path under way keeps the last aim of the camera, even if the target of its `lookAt` moves. A path that starts in the pause aims once, then keeps that aim. A `setRotation()` made in the pause is shown. The next step that has time aims at the `lookAt` again. With `clock: "real"`, the path goes on. More in [camera paths](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
 
 **Throws:** `CameraEmptyPathError` if `waypoints` is empty.
 
