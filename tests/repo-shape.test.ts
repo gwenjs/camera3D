@@ -133,9 +133,29 @@ describe("repository shape", () => {
     const docs = readText(".github/workflows/deploy-docs.yml");
 
     expect(docs).toMatch(/pull_request:\s+branches: \[main\]/);
-    expect(docs).toMatch(/deploy:\n\s+if: github\.event_name != 'pull_request'/);
+    expect(docs).toMatch(/^ {2}deploy:\n {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    const build = docs.slice(docs.indexOf("  build:\n"), docs.indexOf("  deploy:\n"));
+    expect(build).toContain("run: pnpm docs:build");
+    expect(build).not.toMatch(/^ {4}if:/m);
     expect(docs).toMatch(
       /group: \$\{\{ github\.event_name == 'pull_request' && format\('pages-pr-\{0\}', github\.event\.number\) \|\| 'pages' \}\}/,
+    );
+  });
+
+  it("only a push on main of this repository starts a release", () => {
+    const release = readText(".github/workflows/release.yml").replace(/\s+/g, " ");
+    expect(release).toContain("on: workflow_run:");
+    expect(release).toContain("branches: [main]");
+    // `branches` reads the name of the head: a branch of a fork can be named main too.
+    expect(release).toContain(
+      "release-please: name: Release Please runs-on: ubuntu-latest if: >- " +
+        "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'push' && " +
+        "github.event.workflow_run.head_repository.full_name == github.repository permissions:",
+    );
+    // A skipped release job skips the job that needs it.
+    expect(release).toContain(
+      "publish: name: Publish to npm runs-on: ubuntu-latest needs: [release-please] if: needs.release-please.outputs.releases_created == 'true' permissions:",
     );
   });
 });
