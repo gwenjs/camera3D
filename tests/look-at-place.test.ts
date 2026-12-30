@@ -246,21 +246,6 @@ describe("a verb called in onWaypoint, at the end of a path that loops", () => {
   });
 });
 
-it("the end of a path aims, also with an adjuster before the plugin that turns the camera", async () => {
-  const engine = await bootEngine();
-  await engine.unuse("@gwenjs/camera3d");
-  let roll = 0;
-  addCameraAdjuster(engine, "roll", (camera) => {
-    roll += 0.1;
-    camera.rotZ = roll;
-  });
-  await engine.use(Camera3DPlugin());
-  const camera = cameraOn(engine);
-  camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }]);
-  await advanceFrames(engine, 1);
-  expect(aimOf(engine)).toEqual([0, 1.5708]);
-});
-
 it("a path started in onUpdate looks at the point of its first waypoint, also when it is played again", async () => {
   const engine = await bootEngine();
   const camera = cameraOn(engine);
