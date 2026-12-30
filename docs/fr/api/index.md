@@ -66,11 +66,11 @@ Suit le transform 3D d'une entité, avec une caméra perspective ou orthographiq
 
 #### `setPosition(x, y, z)`
 
-Téléporte vers une position absolue en espace monde. Supprime le suivi et le chemin.
+Téléporte vers une position absolue en espace monde. Supprime tout suivi, chemin, visée `lookAt()` et orbite actifs.
 
 #### `playPath(waypoints, opts?)`
 
-Lance un chemin : la caméra va vers un point de passage à la fois, sur sa `duration` en secondes. `0` est une coupe.
+Lance un chemin : la caméra va vers un point de passage à la fois, sur sa `duration` en secondes. `0` est une coupe. Supprime tout suivi, orbite et chemin actifs. Un `lookAt()` reste. Sans `loop`, la caméra reste à la fin du chemin.
 
 | Champ | Ce que fait le chemin |
 |---|---|
@@ -84,7 +84,17 @@ Un champ absent ne change pas la caméra. `onWaypoint(index)` s'exécute pour ch
 
 Dans une pause (`timeScale` 0, ou une simulation suspendue), un chemin en cours garde la dernière visée de la caméra, même si la cible de son `lookAt` bouge. Un chemin lancé dans la pause vise une fois, puis garde cette visée. Un `setRotation()` fait dans la pause se voit. Le premier pas qui a du temps vise de nouveau le `lookAt`. Avec `clock: "real"`, le chemin continue. Plus de détails dans [chemins de caméra](https://gwenjs.github.io/gwen/fr/api/camera-core#camera-paths).
 
-**Lève :** `CameraEmptyPathError` si `waypoints` est vide.
+Un chemin appelé dans le même pas que `orbit()` ou `setOrbitAngle()` part de la place que la caméra avait avant cet appel : ils la déplacent au pas suivant.
+
+Pour revenir à une orbite après le chemin, appelez `orbit()` dans `onComplete`. Le retour est une coupe. Lisez l'angle pendant que la caméra est en orbite :
+
+```ts
+const statue = { target: { x: 0, y: 1, z: 0 }, radius: 8, speed: 0.3, elevation: 0.4, autoRotate: true }
+const angle = camera.getOrbitAngle() // undefined une fois le chemin lancé
+camera.playPath(waypoints, { onComplete: () => camera.orbit({ ...statue, angle }) })
+```
+
+**Lève :** `CameraEmptyPathError` si `waypoints` est vide. Rien ne change alors : le suivi, l'orbite et le chemin précédents restent.
 
 #### `setBounds(bounds)`
 
@@ -172,7 +182,7 @@ Un nouvel appel à `orbit()` sans `angle` garde l'angle atteint par la caméra, 
 
 #### `getOrbitAngle()`
 
-Retourne l'angle d'orbite courant en radians, ou `undefined` tant que la caméra n'est pas en orbite (aucun appel à `orbit()`, ou un `follow()`, `setPosition()`, ... ultérieur a retiré l'orbite).
+Retourne l'angle d'orbite courant en radians, ou `undefined` tant que la caméra n'est pas en orbite (aucun appel à `orbit()`, ou un `follow()`, `setPosition()`, `playPath()`, ... ultérieur a retiré l'orbite).
 
 #### `setOrbitAngle(a)`
 

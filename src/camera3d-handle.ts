@@ -80,6 +80,7 @@ export function createCamera3DHandle(
       clearCameraFollow(engine, id);
       setCameraPath(engine, id, { waypoints, opts: opts ?? {}, elapsed: 0 });
       engine.addComponent(id, CameraPath, { index: 0, progress: 0 });
+      engine.removeComponent(id, OrbitBehavior);
     },
 
     setBounds(bounds: Bounds | null) {
