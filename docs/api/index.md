@@ -36,7 +36,7 @@ In each case, the [bounds](#setbounds-bounds) apply from the first picture: the 
 
 **Throws:** `CameraViewportNotFoundError` if the viewport is not registered. Viewports declared in `gwen.config.ts`, or the default `main` when none is declared, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. `viewport:add` is emitted at install, and `set()` on an already registered id is a resize.
 
-**Throws:** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) in dev when camera-core is not installed: nothing would draw the camera. In a scene, or on a running engine, the call throws before any entity exists. In the setup of a plugin or a system before the start, camera-core can still come: `engine.start()` rejects if it did not. The fix is `modules: [camera3d()]` in `gwen.config.ts`. With no config file, await `engine.use(CameraCorePlugin())` before the first scene: a scene that installs it itself with `useSystem()` makes its camera in `onEnter`, not in its factory. `Camera3DPlugin` itself is not needed to draw the camera, but `lookAt`, `firstPerson`, `orbit` and the `lookAt` and `fov` of a path waypoint need it.
+**Throws:** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) in dev when camera-core is not installed: nothing would draw the camera. In a scene, or on a running engine, the call throws before any entity exists. In the setup of a plugin or a system before the start, camera-core can still come: `engine.start()` rejects if it did not. The fix is `modules: [camera3d()]` in `gwen.config.ts`. With no config file, await `engine.use(CameraCorePlugin())` before the first scene: a scene that installs it itself with `useSystem()` makes its camera in `onEnter`, not in its factory. `Camera3DPlugin` itself is not needed to draw the camera, but `lookAt`, `firstPerson`, `orbit` and the `lookAt` of a path waypoint need it.
 
 ---
 
@@ -70,7 +70,17 @@ Teleport to an absolute world position. Clears follow and path behaviours.
 
 #### `playPath(waypoints, opts?)`
 
-Start a camera path animation.
+Start a camera path: the camera goes to one waypoint at a time, over its `duration` in seconds. `0` is a cut.
+
+| Field | What the path does |
+|---|---|
+| `position` | Moves the camera, from the waypoint before or from its place. |
+| `lookAt` | Aims at a point or an entity from the first step of the segment, with no transition. |
+| `rotation` | Turns the camera, each axis by the short way. Any look-at wins over it. |
+| `fov`, `zoom` | Goes to this value: `fov` in radians for a perspective camera, `zoom` for an orthographic one. |
+| `easing` | Curves the move, the turn and the `fov` or `zoom`. Default `linear`. |
+
+A field left out does not change the camera. `onWaypoint(index)` runs for each waypoint reached, the last one too, then `onComplete` if the path does not loop. They run once the cameras of the step are placed: what they change is seen at the next step, all together. A path started in `onComplete` plays. More in [camera paths](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
 
 **Throws:** `CameraEmptyPathError` if `waypoints` is empty.
 
@@ -196,7 +206,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Runs the orbit and the `fov` of a path on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step. The last step of a path is the exception: a `setRotation()` that changes the rotation wins over the `lookAt` of the waypoint, so `onComplete` can turn a camera with no `lookAt()`.
+Runs the orbit on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step.
 
 ---
 
