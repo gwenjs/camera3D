@@ -36,7 +36,7 @@ Dans tous les cas, les [limites](#setbounds-bounds) s'appliquent dès la premiè
 
 **Lève :** `CameraViewportNotFoundError` si le viewport n'est pas enregistré. Les viewports déclarés dans `gwen.config.ts`, ou `main` par défaut quand aucun n'est déclaré, existent dès que l'hôte de rendu est installé : tous les `setup` de plugin et toutes les factories de scène, de système ou d'acteur peuvent donc les lire. `viewport:add` est émis à l'installation, et `set()` sur un id déjà enregistré redimensionne le viewport.
 
-**Lève :** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) en dev quand camera-core n'est pas installé : rien ne dessinerait la caméra. Dans une scène, ou sur un moteur démarré, l'appel lève avant la création de toute entité. Dans le `setup` d'un plugin ou d'un système avant le démarrage, camera-core peut encore arriver : `engine.start()` rejette s'il n'est pas venu. Le correctif est `modules: [camera3d()]` dans `gwen.config.ts`. Sans fichier de config, attendez `engine.use(CameraCorePlugin())` avant la première scène : une scène qui l'installe elle-même avec `useSystem()` crée sa caméra dans `onEnter`, pas dans sa factory. `Camera3DPlugin` lui-même n'est pas nécessaire pour dessiner la caméra, mais `lookAt`, `firstPerson`, `orbit` et le `lookAt` et le `fov` d'un point de chemin en ont besoin.
+**Lève :** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) en dev quand camera-core n'est pas installé : rien ne dessinerait la caméra. Dans une scène, ou sur un moteur démarré, l'appel lève avant la création de toute entité. Dans le `setup` d'un plugin ou d'un système avant le démarrage, camera-core peut encore arriver : `engine.start()` rejette s'il n'est pas venu. Le correctif est `modules: [camera3d()]` dans `gwen.config.ts`. Sans fichier de config, attendez `engine.use(CameraCorePlugin())` avant la première scène : une scène qui l'installe elle-même avec `useSystem()` crée sa caméra dans `onEnter`, pas dans sa factory. `Camera3DPlugin` lui-même n'est pas nécessaire pour dessiner la caméra, mais `lookAt`, `firstPerson`, `orbit` et le `lookAt` d'un point de chemin en ont besoin.
 
 ---
 
@@ -70,7 +70,17 @@ Téléporte vers une position absolue en espace monde. Supprime le suivi et le c
 
 #### `playPath(waypoints, opts?)`
 
-Lance une animation de chemin de caméra.
+Lance un chemin : la caméra va vers un point de passage à la fois, sur sa `duration` en secondes. `0` est une coupe.
+
+| Champ | Ce que fait le chemin |
+|---|---|
+| `position` | Déplace la caméra, depuis le point précédent ou depuis sa place. |
+| `lookAt` | Vise un point ou une entité dès le premier pas du segment, sans transition. |
+| `rotation` | Tourne la caméra, chaque axe par le plus court. Toute visée l'emporte sur elle. |
+| `fov`, `zoom` | Va vers cette valeur : `fov` en radians pour une caméra perspective, `zoom` pour une orthographique. |
+| `easing` | Courbe le déplacement, la rotation et le `fov` ou le `zoom`. Par défaut `linear`. |
+
+Un champ absent ne change pas la caméra. `onWaypoint(index)` s'exécute pour chaque point atteint, le dernier aussi, puis `onComplete` si le chemin ne boucle pas. Ils s'exécutent une fois les caméras du pas placées : ce qu'ils changent se voit au pas suivant, tout ensemble. Un chemin lancé dans `onComplete` se joue. Plus de détails dans [chemins de caméra](https://gwenjs.github.io/gwen/fr/api/camera-core#camera-paths).
 
 **Lève :** `CameraEmptyPathError` si `waypoints` est vide.
 
@@ -196,7 +206,7 @@ import { Camera3DPlugin } from '@gwenjs/camera3d'
 await engine.use(Camera3DPlugin())
 ```
 
-Exécute l'orbite et le `fov` d'un chemin sur `engine:before-update`, la visée de chaque caméra une fois qu'elle a sa place (un ajusteur de caméra de `@gwenjs/camera-core`, pour une caméra active), et enregistre le `Camera3dService` sous `'camera3d'`. Sur une caméra qui regarde quelque chose, la visée l'emporte sur un `setRotation()` du même pas. Le dernier pas d'un chemin fait exception : un `setRotation()` qui change la rotation l'emporte sur le `lookAt` du point de passage, `onComplete` peut donc tourner une caméra sans `lookAt()`.
+Exécute l'orbite sur `engine:before-update`, la visée de chaque caméra une fois qu'elle a sa place (un ajusteur de caméra de `@gwenjs/camera-core`, pour une caméra active), et enregistre le `Camera3dService` sous `'camera3d'`. Sur une caméra qui regarde quelque chose, la visée l'emporte sur un `setRotation()` du même pas.
 
 ---
 
