@@ -35,14 +35,18 @@ export async function installTargets(engine: GwenEngine): Promise<void> {
   await engine.use(Target._plugin);
 }
 
-/** An engine with the render host, camera-core, the camera3D plugin and the `Target` actor. */
-export async function bootEngine(): Promise<GwenEngine> {
-  const engine = await createEngine({ maxEntities: 100 });
+/**
+ * An engine with the render host, camera-core, the camera3D plugin and the `Target` actor. With
+ * `physicsHz`, it is started and runs fixed steps: a short `advance` is a picture with no step.
+ */
+export async function bootEngine(options: { physicsHz?: number } = {}): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 100, ...options });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
   await engine.use(CameraCorePlugin());
   await engine.use(Camera3DPlugin());
   await installTargets(engine);
+  if (options.physicsHz !== undefined) await engine.startExternal();
   return engine;
 }
 
