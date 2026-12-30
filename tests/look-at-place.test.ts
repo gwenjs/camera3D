@@ -125,7 +125,9 @@ describe("a rotation written while a path ends", () => {
       onComplete,
     });
     // With gwen#2207 the callback runs after the step: it is seen one step later.
-    await advanceFrames(engine, 3);
+    await advanceFrames(engine, 2);
+    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+    await advanceFrames(engine, 1);
     expect(viewOf(engine).position).toEqual(moves ? { x: 1, y: 2, z: 3 } : { x: 10, y: 0, z: 0 });
     expect(aimOf(engine)).toEqual([0.5, 0.25]);
   });
