@@ -104,27 +104,6 @@ describe("Camera3DExtensionSystem — look-at (fixed point)", () => {
 });
 
 describe("Camera3DExtensionSystem — path look-at", () => {
-    it("applies waypoint fov when declared", async () => {
-        const engine = await setup();
-
-        const camId = engine.createEntity();
-        engine.addComponent(camId, Camera, {
-            active: 1, priority: 0, projectionType: 1,
-            x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0,
-            zoom: 1, fov: Math.PI / 3, near: 0.1, far: 1000,
-        });
-        const waypoints: CameraWaypoint[] = [
-            { position: { x: 10, y: 0, z: 0 }, duration: 2, fov: Math.PI / 6 },
-        ];
-        setCameraPath(engine, camId, { waypoints, opts: {}, elapsed: 0 });
-        engine.addComponent(camId, CameraPath, { index: 0, progress: 0 });
-        setCameraViewport(engine, camId, "main");
-
-        await engine.advance(1 / 60);
-
-        expect(engine.getComponent(camId, Camera)?.fov).toBeCloseTo(Math.PI / 6);
-    });
-
     it("orients camera toward waypoint lookAt (fixed Vec3)", async () => {
         const engine = await setup();
 

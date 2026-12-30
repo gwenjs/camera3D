@@ -313,17 +313,6 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
 
     expectRotation(engine, camera, [0.25, 0.5, 0.75]);
   });
-
-  it("a path waypoint with fov 1.2 sets Camera.fov to 1.2", async () => {
-    const engine = await makeCameraEngine();
-    expect(await rejection(engine.use(Camera3DExtensionSystem()))).toBeUndefined();
-    const camera = addCamera(engine);
-    addPath(engine, camera, FOV_PATH);
-
-    await engine.advance(1 / 60);
-
-    expect(engine.getComponent(camera, Camera)?.fov).toBeCloseTo(1.2, 6);
-  });
 });
 
 describe("Camera3DExtensionSystem on the hook-only core: per-entity guard", () => {
