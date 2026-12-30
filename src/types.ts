@@ -117,7 +117,7 @@ export interface Camera3DHandle {
   /**
    * Move the camera to an absolute world position immediately.
    *
-   * Removes follow and path behaviours.
+   * Removes any active follow, path, look-at and orbit.
    * @param x - World X coordinate.
    * @param y - World Y coordinate.
    * @param z - World Z coordinate.
@@ -125,7 +125,8 @@ export interface Camera3DHandle {
   setPosition(x: number, y: number, z: number): void;
 
   /**
-   * Start a travelling path.
+   * Start a travelling path. Removes the follow, the orbit and the path before it. A look-at stays.
+   * With no `loop`, the camera stays at the end of the path.
    *
    * @param waypoints - Ordered path waypoints to play.
    * @param opts - Playback options such as looping or completion callbacks.

@@ -66,11 +66,11 @@ Follow the 3D transform of an entity, with a perspective or an orthographic came
 
 #### `setPosition(x, y, z)`
 
-Teleport to an absolute world position. Clears follow and path behaviours.
+Teleport to an absolute world position. Removes any active follow, path, look-at and orbit.
 
 #### `playPath(waypoints, opts?)`
 
-Start a camera path: the camera goes to one waypoint at a time, over its `duration` in seconds. `0` is a cut.
+Start a camera path: the camera goes to one waypoint at a time, over its `duration` in seconds. `0` is a cut. Removes any active follow, orbit and path. A `lookAt()` stays. With no `loop`, the camera stays at the end of the path.
 
 | Field | What the path does |
 |---|---|
@@ -84,7 +84,17 @@ A field left out does not change the camera. `onWaypoint(index)` runs for each w
 
 In a pause (`timeScale` 0, or a held simulation), a path under way keeps the last aim of the camera, even if the target of its `lookAt` moves. A path that starts in the pause aims once, then keeps that aim. A `setRotation()` made in the pause is shown. The next step that has time aims at the `lookAt` again. With `clock: "real"`, the path goes on. More in [camera paths](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
 
-**Throws:** `CameraEmptyPathError` if `waypoints` is empty.
+A path called in the same step as `orbit()` or `setOrbitAngle()` starts from the place that the camera had before that call: they move it at the next step.
+
+To go back to an orbit after the path, call `orbit()` in `onComplete`. The return is a cut. Read the angle while the camera orbits:
+
+```ts
+const statue = { target: { x: 0, y: 1, z: 0 }, radius: 8, speed: 0.3, elevation: 0.4, autoRotate: true }
+const angle = camera.getOrbitAngle() // undefined once the path started
+camera.playPath(waypoints, { onComplete: () => camera.orbit({ ...statue, angle }) })
+```
+
+**Throws:** `CameraEmptyPathError` if `waypoints` is empty. Nothing changes then: the previous follow, orbit and path stay.
 
 #### `setBounds(bounds)`
 
@@ -172,7 +182,7 @@ Calling `orbit()` again without `angle` keeps the angle the camera has reached, 
 
 #### `getOrbitAngle()`
 
-Returns the current orbit angle in radians, or `undefined` while the camera does not orbit (no `orbit()` call yet, or a later `follow()`, `setPosition()`, ... removed the orbit).
+Returns the current orbit angle in radians, or `undefined` while the camera does not orbit (no `orbit()` call yet, or a later `follow()`, `setPosition()`, `playPath()`, ... removed the orbit).
 
 #### `setOrbitAngle(a)`
 
