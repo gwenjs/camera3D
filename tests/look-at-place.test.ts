@@ -124,14 +124,14 @@ describe("a rotation written while a path ends", () => {
     camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }], {
       onComplete,
     });
-    await advanceFrames(engine, 1);
-    expect(aimOf(engine)).toEqual([0.5, 0.25]);
-    await advanceFrames(engine, 2);
+    // With gwen#2207 the callback runs after the step: it is seen one step later.
+    await advanceFrames(engine, 3);
+    expect(viewOf(engine).position).toEqual(moves ? { x: 1, y: 2, z: 3 } : { x: 10, y: 0, z: 0 });
     expect(aimOf(engine)).toEqual([0.5, 0.25]);
   });
 });
 
-it("setRotation() at each update: the lookAt of a path wins, but at the last step", async () => {
+it("setRotation() at each update: the lookAt of a path wins before its last step", async () => {
   const engine = await bootEngine();
   const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
   camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 2.5 / 60, lookAt: ORIGIN }]);
@@ -140,6 +140,11 @@ it("setRotation() at each update: the lookAt of a path wins, but at the last ste
     await advanceFrames(engine, 1);
     expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, ORIGIN));
   }
+  await advanceFrames(engine, 1);
+  // The last step: the rotation wins, or the look-at with gwen#2207.
+  const { position } = viewOf(engine);
+  expect(position).toEqual({ x: 10, y: 0, z: 0 });
+  expect([[0.5, 0.25], aim(position, ORIGIN)]).toContainEqual(aimOf(engine));
   await advanceFrames(engine, 1);
   expect(aimOf(engine)).toEqual([0.5, 0.25]);
 });
@@ -182,16 +187,18 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
     expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, point));
   });
 
-  it("playPath() of one step: the camera keeps the aim that it had", async () => {
+  it("playPath() of one step: the camera does not take the point of the old path", async () => {
     const { engine, camera } = await onPath();
     const before = aimOf(engine);
     const cut = { position: { x: 0, y: 50, z: 1 }, duration: 0, lookAt: { x: 0, y: 0, z: 100 } };
     inNextUpdate(engine, () => camera.playPath([cut]));
     await advanceFrames(engine, 1);
     expect(viewOf(engine).position).toEqual(cut.position);
-    expect(aimOf(engine)).toEqual(before);
+    const seen = aimOf(engine);
+    // It keeps the aim that it had, or looks at the point of the new path with gwen#2207.
+    expect([before, aim(cut.position, cut.lookAt)]).toContainEqual(seen);
     await advanceFrames(engine, 2);
-    expect(aimOf(engine)).toEqual(before);
+    expect(aimOf(engine)).toEqual(seen);
   });
 });
 
@@ -206,7 +213,7 @@ describe("a verb called in onWaypoint, when a path starts again", () => {
         { position: { x: 0, y: 0, z: 10 }, duration: 2 / 60, lookAt: ORIGIN },
         { position: place, duration, lookAt: { x: 20, y: 0, z: 0 } },
       ],
-      { loop: true, onWaypoint: () => camera.setPosition(10, 0, 0) },
+      { loop: true, onWaypoint: (index) => void (index === 1 && camera.setPosition(10, 0, 0)) },
     );
     await advanceFrames(engine, 8);
     expect(viewOf(engine).position).toEqual(place);
