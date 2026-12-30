@@ -2,7 +2,7 @@
  * A look-at aims from the place that the camera has in the picture. Real engine, camera-core and
  * camera3D: each rotation is read in the pushed view.
  */
-import { addCameraAdjuster, Camera } from "@gwenjs/camera-core";
+import { addCameraAdjuster, Camera, CameraPath, setCameraPath } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { createEntityId } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
@@ -113,42 +113,44 @@ describe("a look-at aims from the place of the picture", () => {
   });
 });
 
-describe("a rotation written while a path ends", () => {
-  it.each([false, true])("in onComplete, it stays (setPosition() before it: %s)", async (moves) => {
+describe("a rotation written in onComplete", () => {
+  // The last one is the rotation that the camera had before the path.
+  it.each([
+    [false, 0.5, 0.25],
+    [true, 0.5, 0.25],
+    [false, 0, 0],
+  ])("is seen one step after the end, and stays (moves: %s, to %d, %d)", async (moves, x, y) => {
     const engine = await bootEngine();
     const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
+    const end = { x: 10, y: 0, z: 0 };
     const onComplete = (): void => {
       if (moves) camera.setPosition(1, 2, 3);
-      camera.setRotation(0.5, 0.25, 0);
+      camera.setRotation(x, y, 0);
     };
-    camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 0, lookAt: ORIGIN }], {
-      onComplete,
-    });
-    // With gwen#2207 the callback runs after the step: it is seen one step later.
-    await advanceFrames(engine, 2);
-    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+    camera.playPath([{ position: end, duration: 0, lookAt: ORIGIN }], { onComplete });
     await advanceFrames(engine, 1);
-    expect(viewOf(engine).position).toEqual(moves ? { x: 1, y: 2, z: 3 } : { x: 10, y: 0, z: 0 });
-    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+    // The picture of the end: place and aim of the path, nothing of the callback.
+    expect([viewOf(engine).position, aimOf(engine)]).toEqual([end, [0, 1.5708]]);
+    for (let step = 0; step < 2; step += 1) {
+      await advanceFrames(engine, 1);
+      const place = moves ? { x: 1, y: 2, z: 3 } : end;
+      expect([viewOf(engine).position, aimOf(engine)]).toEqual([place, [x, y]]);
+    }
   });
 });
 
-it("setRotation() at each update: the lookAt of a path wins before its last step", async () => {
+it("setRotation() at each update: the lookAt of a path wins to its last step", async () => {
   const engine = await bootEngine();
   const camera = cameraOn(engine, { position: { x: 0, y: 0, z: 10 } });
   camera.playPath([{ position: { x: 10, y: 0, z: 0 }, duration: 2.5 / 60, lookAt: ORIGIN }]);
   engine.hooks.hook("engine:update", () => camera.setRotation(0.5, 0.25, 0));
-  for (let step = 0; step < 2; step += 1) {
+  for (let step = 0; step < 3; step += 1) {
     await advanceFrames(engine, 1);
     expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, ORIGIN));
   }
+  expect(viewOf(engine).position).toEqual({ x: 10, y: 0, z: 0 });
   await advanceFrames(engine, 1);
-  // The last step: the rotation wins, or the look-at with gwen#2207.
-  const { position } = viewOf(engine);
-  expect(position).toEqual({ x: 10, y: 0, z: 0 });
-  expect([[0.5, 0.25], aim(position, ORIGIN)]).toContainEqual(aimOf(engine));
-  await advanceFrames(engine, 1);
-  expect(aimOf(engine)).toEqual([0.5, 0.25]);
+  expect(aimOf(engine)).toEqual([0.5, 0.25]); // the path is over
 });
 
 describe("a verb called in onUpdate, during a path that looks at a point", () => {
@@ -167,6 +169,14 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
       camera.setRotation(0.5, 0.25, 0);
     });
     await advanceFrames(engine, 1);
+    expect(aimOf(engine)).toEqual([0.5, 0.25]);
+  });
+
+  it("the component of the path removed: the path does not turn the camera any more", async () => {
+    const { engine, camera } = await onPath();
+    engine.removeComponent(createEntityId(0, 0), CameraPath); // the one entity of this engine
+    camera.setRotation(0.5, 0.25, 0);
+    await advanceFrames(engine, 2);
     expect(aimOf(engine)).toEqual([0.5, 0.25]);
   });
 
@@ -189,22 +199,19 @@ describe("a verb called in onUpdate, during a path that looks at a point", () =>
     expect(aimOf(engine)).toEqual(aim(viewOf(engine).position, point));
   });
 
-  it("playPath() of one step: the camera does not take the point of the old path", async () => {
+  it("playPath() of one step: the camera looks at the point of the new path", async () => {
     const { engine, camera } = await onPath();
-    const before = aimOf(engine);
     const cut = { position: { x: 0, y: 50, z: 1 }, duration: 0, lookAt: { x: 0, y: 0, z: 100 } };
     inNextUpdate(engine, () => camera.playPath([cut]));
     await advanceFrames(engine, 1);
     expect(viewOf(engine).position).toEqual(cut.position);
-    const seen = aimOf(engine);
-    // It keeps the aim that it had, or looks at the point of the new path with gwen#2207.
-    expect([before, aim(cut.position, cut.lookAt)]).toContainEqual(seen);
+    expect(aimOf(engine)).toEqual(aim(cut.position, cut.lookAt));
     await advanceFrames(engine, 2);
-    expect(aimOf(engine)).toEqual(seen);
+    expect(aimOf(engine)).toEqual(aim(cut.position, cut.lookAt));
   });
 });
 
-describe("a verb called in onWaypoint, when a path starts again", () => {
+describe("a verb called in onWaypoint, at the end of a path that loops", () => {
   // The end of the path is a cut, or takes three steps.
   it.each([0, 3 / 60])("setPosition(): the end of the path aims (%d s)", async (duration) => {
     const engine = await bootEngine();
@@ -281,6 +288,28 @@ it("a path of one step, started in onUpdate, does not take the lookAt of the pat
   await advanceFrames(engine, 1);
   expect(viewOf(engine).position).toEqual({ x: 0, y: 0, z: 10 });
   expect(aimOf(engine)).toEqual([0, 1.5708]); // toward the origin, it would be 0
+});
+
+it("the data of a path that ended, set again in onUpdate, looks at the point of its first waypoint", async () => {
+  const engine = await bootEngine();
+  cameraOn(engine);
+  const camera = createEntityId(0, 0); // the one entity of this engine
+  const position = { x: 10, y: 0, z: 0 };
+  const waypoints = [
+    { position, duration: 0, lookAt: ORIGIN },
+    { position, duration: 0, lookAt: { x: 20, y: 0, z: 0 } },
+  ];
+  const data = { waypoints, opts: {}, elapsed: 0 };
+  for (let play = 0; play < 2; play += 1) {
+    inNextUpdate(engine, () => {
+      setCameraPath(engine, camera, data);
+      engine.addComponent(camera, CameraPath, { index: 0, progress: 0 });
+    });
+    await advanceFrames(engine, 1);
+    expect(aimOf(engine)).toEqual([0, 1.5708]);
+    await advanceFrames(engine, 2);
+    expect(aimOf(engine)).toEqual([0, -1.5708]);
+  }
 });
 
 describe("each camera has its own look-at", () => {
