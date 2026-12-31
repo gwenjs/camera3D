@@ -8,7 +8,9 @@ import { CameraViewportNotFoundError, CameraEmptyPathError } from "@gwenjs/camer
 import { LookAtTarget, OrbitBehavior } from "../src/components.js";
 import { createCamera3DHandle } from "../src/camera3d-handle.js";
 import { Camera3DPlugin } from "../src/plugin.js";
+import type { Camera3DHandle } from "../src/types.js";
 import { installTargets, targetAt } from "./support/cameras.js";
+import { there } from "./support/there.js";
 
 /** The NULL reference of a `Types.entity` field: both lanes at 4294967295. */
 const NULL_ENTITY = { index: 4294967295, generation: 4294967295 };
@@ -191,9 +193,31 @@ const ORBIT = { target: { x: 0, y: 0, z: 0 }, radius: 10, speed: 1, elevation: 0
 
 /** The camera position the orbit frame wrote on the last advance. */
 function positionOf(engine: GwenEngine, camId: ReturnType<GwenEngine["createEntity"]>) {
-    const cam = engine.getComponent(camId, Camera)!;
+    const cam = there(engine.getComponent(camId, Camera), "the camera");
     return { x: cam.x, y: cam.y, z: cam.z };
 }
+
+describe("a call that changes the camera", () => {
+    it.each<{ call: string; run(handle: Camera3DHandle): void; changed: object }>([
+        { call: "setPosition", run: (handle) => handle.setPosition(4, 5, 6), changed: { x: 4, y: 5, z: 6 } },
+        { call: "setRotation", run: (handle) => handle.setRotation(1, 2, 3), changed: { rotX: 1, rotY: 2, rotZ: 3 } },
+        { call: "setFov", run: (handle) => handle.setFov(0.75), changed: { fov: 0.75 } },
+        { call: "setZoom", run: (handle) => handle.setZoom(4), changed: { zoom: 4 } },
+        { call: "activate", run: (handle) => handle.activate(), changed: { active: 1 } },
+        { call: "deactivate", run: (handle) => handle.deactivate(), changed: { active: 0 } },
+    ])("$call keeps the other fields", async ({ run, changed }) => {
+        const { engine, camId, handle } = await setup();
+        const before = {
+            active: 0, priority: 7, projectionType: 0, x: 1, y: 2, z: 3, rotX: 0.5, rotY: 0.25, rotZ: 0.125,
+            zoom: 2, fov: 1.5, near: 0.5, far: 50, noPlace: 0,
+        };
+        engine.addComponent(camId, Camera, before);
+
+        run(handle);
+
+        expect(engine.getComponent(camId, Camera)).toMatchObject({ ...before, ...changed });
+    });
+});
 
 describe("orbit angle", () => {
     it("orbit({ angle: Math.PI / 2, radius: 10, elevation: 0 }) puts the camera at +X after one advance", async () => {

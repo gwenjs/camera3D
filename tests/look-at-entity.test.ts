@@ -7,6 +7,7 @@ import { createEngine } from "@gwenjs/core/node";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera3DExtensionSystem, Camera3DPlugin, createCamera3DHandle } from "../src/index.js";
 import { installTargets, targetAt } from "./support/cameras.js";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -59,7 +60,7 @@ interface WatchedEvent {
 function watchEvents(engine: GwenEngine): WatchedEvent[] {
   const events: WatchedEvent[] = [];
   engine.errors.on((event) => {
-    events.push(event as WatchedEvent);
+    events.push(event);
   });
   return events;
 }
@@ -215,7 +216,7 @@ describe("look-at an entity reference: targets that are not entity 0", () => {
     const off = cameras.filter((id) => {
       const camera = engine.getComponent(id, Camera);
       const turn = [camera?.rotX ?? 0, camera?.rotY ?? 0, camera?.rotZ ?? 0];
-      return turn.some((angle, axis) => Math.abs(angle - FACING[axis]!) > 1e-6);
+      return turn.some((angle, axis) => Math.abs(angle - there(FACING[axis])) > 1e-6);
     });
     expect(off).toEqual([]);
   });

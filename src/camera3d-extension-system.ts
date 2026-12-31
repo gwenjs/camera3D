@@ -184,19 +184,19 @@ function createExtension(engine: GwenPluginEngine, createQuery: CreateQuery) {
       const cam = chunk.get(Camera);
 
       for (let row = 0; row < chunk.count; row += 1) {
-        const targetX = orbit.targetX[row]!;
-        const targetY = orbit.targetY[row]!;
-        const targetZ = orbit.targetZ[row]!;
-        const radius = orbit.radius[row]!;
-        const elevation = orbit.elevation[row]!;
+        const targetX = uncheckedAt(orbit.targetX, row);
+        const targetY = uncheckedAt(orbit.targetY, row);
+        const targetZ = uncheckedAt(orbit.targetZ, row);
+        const radius = uncheckedAt(orbit.radius, row);
+        const elevation = uncheckedAt(orbit.elevation, row);
 
         // A camera on the real clock turns on real time, like its follow, path and shake.
         const step =
           real.size > 0 && real.has(chunk.entityId(row)) ? engine.time.realDeltaTime : dt;
         const newAngle =
           orbit.autoRotate[row] === 1
-            ? orbit.angle[row]! + orbit.speed[row]! * step
-            : orbit.angle[row]!;
+            ? uncheckedAt(orbit.angle, row) + uncheckedAt(orbit.speed, row) * step
+            : uncheckedAt(orbit.angle, row);
 
         const x = targetX + radius * Math.sin(newAngle) * Math.cos(elevation);
         const y = targetY + radius * Math.sin(elevation);

@@ -30,7 +30,7 @@
     "build": "tsc --noEmit -p tsconfig.test.json && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "lint": "oxlint src",
+    "lint": "oxlint --config oxlint.json src tests scripts",
     "format": "oxfmt src",
     "format:check": "oxfmt --check src",
     "docs:dev": "vitepress dev docs",

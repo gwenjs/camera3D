@@ -1,11 +1,7 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readJson, section } from "./support/repo.js";
 
-const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-  dependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-};
+const manifest = readJson("package.json");
 
 const FRAMEWORK = [
   "@gwenjs/camera-core",
@@ -18,7 +14,7 @@ const FRAMEWORK = [
 
 describe("package.json framework ranges", () => {
   it("no @gwenjs package is a dependency", () => {
-    const names = Object.keys(manifest.dependencies ?? {}).filter((name) =>
+    const names = Object.keys(section(manifest, "dependencies")).filter((name) =>
       name.startsWith("@gwenjs/"),
     );
 
@@ -36,7 +32,7 @@ describe("package.json framework ranges", () => {
   });
 
   it("every framework package is pinned to one exact version in devDependencies", () => {
-    const pins = FRAMEWORK.map((name) => manifest.devDependencies?.[name]);
+    const pins = FRAMEWORK.map((name) => section(manifest, "devDependencies")[name]);
 
     expect(pins).toEqual(
       FRAMEWORK.map(() => expect.stringMatching(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/)),

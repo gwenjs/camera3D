@@ -22,7 +22,6 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { FollowOpts } from "@gwenjs/camera-core";
-import type { Vec3 } from "@gwenjs/math";
 import { cameraBoundsOf } from "./bounds.js";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 import { aims, requireCamera3D } from "./require-camera3d.js";
@@ -68,8 +67,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, LookAtTarget);
       engine.removeComponent(id, OrbitBehavior);
       clearCameraPath(engine, id);
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, x, y, z, noPlace: 0 });
+      engine.addComponent(id, Camera, { x, y, z, noPlace: 0 });
     },
 
     playPath(waypoints, opts) {
@@ -106,12 +104,10 @@ export function createCamera3DHandle(
     },
 
     activate() {
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, active: 1 });
+      engine.addComponent(id, Camera, { active: 1 });
     },
     deactivate() {
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, active: 0 });
+      engine.addComponent(id, Camera, { active: 0 });
     },
 
     // ── 3D-specific behaviours ─────────────────────────────────────────────
@@ -139,9 +135,9 @@ export function createCamera3DHandle(
         } else {
           engine.addComponent(id, LookAtTarget, {
             entityId: NO_TARGET,
-            fixedX: (lookAt as Vec3).x,
-            fixedY: (lookAt as Vec3).y,
-            fixedZ: (lookAt as Vec3).z,
+            fixedX: lookAt.x,
+            fixedY: lookAt.y,
+            fixedZ: lookAt.z,
             syncRotation: 0,
           });
         }
@@ -218,27 +214,24 @@ export function createCamera3DHandle(
       } else {
         engine.addComponent(id, LookAtTarget, {
           entityId: NO_TARGET,
-          fixedX: (target as Vec3).x,
-          fixedY: (target as Vec3).y,
-          fixedZ: (target as Vec3).z,
+          fixedX: target.x,
+          fixedY: target.y,
+          fixedZ: target.z,
           syncRotation: 0,
         });
       }
     },
 
     setRotation(x, y, z) {
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, rotX: x, rotY: y, rotZ: z });
+      engine.addComponent(id, Camera, { rotX: x, rotY: y, rotZ: z });
     },
 
     setFov(fov) {
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, fov });
+      engine.addComponent(id, Camera, { fov });
     },
 
     setZoom(zoom) {
-      const cam = engine.getComponent(id, Camera)!;
-      engine.addComponent(id, Camera, { ...cam, zoom });
+      engine.addComponent(id, Camera, { zoom });
     },
   };
 }

@@ -43,11 +43,9 @@ describe("Camera3DPlugin declares camera-core as a plugin requirement", () => {
     const error = await rejection(engine.use(Camera3DPlugin()));
 
     expect(error).toBeInstanceOf(GwenPluginDependencyError);
-    expect((error as GwenPluginDependencyError).code).toBe(DEPENDENCY_CODE);
-    expect((error as GwenPluginDependencyError).plugin).toBe("@gwenjs/camera3d");
-    expect((error as unknown as Record<string, unknown>)[UNMET_KEY]).toEqual([
-      { kind: "plugin", name: "camera-core" },
-    ]);
+    expect(error).toHaveProperty("code", DEPENDENCY_CODE);
+    expect(error).toHaveProperty("plugin", "@gwenjs/camera3d");
+    expect(error).toHaveProperty(UNMET_KEY, [{ kind: "plugin", name: "camera-core" }]);
   });
 
   it("unuse(camera-core) rejects CORE:PLUGIN_IN_USE naming camera3d while camera3d is installed", async () => {
@@ -58,8 +56,8 @@ describe("Camera3DPlugin declares camera-core as a plugin requirement", () => {
     const error = await rejection(engine.unuse("camera-core"));
 
     expect(error).toBeInstanceOf(GwenPluginDependencyError);
-    expect((error as GwenPluginDependencyError).code).toBe("CORE:PLUGIN_IN_USE");
-    expect((error as GwenPluginDependencyError).dependents).toEqual(["@gwenjs/camera3d"]);
+    expect(error).toHaveProperty("code", "CORE:PLUGIN_IN_USE");
+    expect(error).toHaveProperty("dependents", ["@gwenjs/camera3d"]);
   });
 
   it("use(Camera3DPlugin) installs no plugin other than its own", async () => {

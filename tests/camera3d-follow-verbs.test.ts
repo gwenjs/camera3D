@@ -12,6 +12,7 @@ import {
   targetAt,
   viewOf,
 } from "./support/cameras.js";
+import { there } from "./support/there.js";
 
 afterEach(stopEngines);
 
@@ -29,9 +30,9 @@ function expectNear(actual: readonly number[], expected: readonly number[]): voi
 
 /** The id of the only camera of `engine`. */
 function onlyCameraId(engine: GwenEngine): EntityId {
-  const ids = [...engine.createLiveQuery([Camera])].map((camera) => camera.id as EntityId);
+  const ids = [...engine.createLiveQuery([Camera])].map((camera) => camera.id);
   expect(ids).toHaveLength(1);
-  return ids[0]!;
+  return there(ids[0], "the camera");
 }
 
 /**

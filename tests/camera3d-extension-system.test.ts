@@ -7,6 +7,7 @@ import { Camera, CameraCorePlugin, CameraPath, setCameraPath, setCameraViewport 
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "../src/components.js";
 import { Camera3DPlugin } from "../src/plugin.js";
 import type { CameraWaypoint } from "@gwenjs/camera-core";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -69,10 +70,43 @@ describe("Camera3DExtensionSystem — orbit", () => {
         });
         setCameraViewport(engine, camId, "main");
 
-        const angleBefore = engine.getComponent(camId, OrbitBehavior)!.angle;
+        const angleBefore = there(engine.getComponent(camId, OrbitBehavior), "the orbit").angle;
         await engine.advance(1 / 60);
-        const angleAfter = engine.getComponent(camId, OrbitBehavior)!.angle;
+        const angleAfter = there(engine.getComponent(camId, OrbitBehavior), "the orbit").angle;
         expect(angleAfter).toBeGreaterThan(angleBefore);
+    });
+});
+
+describe("Camera3DExtensionSystem — two orbits", () => {
+    it("each camera turns with its own target, radius, elevation, speed and angle", async () => {
+        const engine = await setup();
+        const orbits = [
+            { targetX: 0, targetY: 0, targetZ: 0, radius: 5, speed: 1, elevation: 0, autoRotate: 1, angle: 0 },
+            { targetX: 10, targetY: 20, targetZ: 30, radius: 2, speed: 3, elevation: 0.5, autoRotate: 1, angle: 1 },
+        ];
+        const cameras = orbits.map((orbit) => {
+            const id = engine.createEntity();
+            engine.addComponent(id, Camera, { active: 1 });
+            engine.addComponent(id, OrbitBehavior, orbit);
+            return id;
+        });
+
+        await engine.advance(1 / 60);
+
+        const places = cameras.map((id) => {
+            const { x, y, z } = there(engine.getComponent(id, Camera), "the camera");
+            return [x, y, z];
+        });
+        const expected = orbits.map((orbit) => {
+            const angle = orbit.angle + orbit.speed / 60;
+            const flat = orbit.radius * Math.cos(orbit.elevation);
+            return [
+                expect.closeTo(orbit.targetX + flat * Math.sin(angle), 4),
+                expect.closeTo(orbit.targetY + orbit.radius * Math.sin(orbit.elevation), 4),
+                expect.closeTo(orbit.targetZ + flat * Math.cos(angle), 4),
+            ];
+        });
+        expect(places).toEqual(expected);
     });
 });
 
