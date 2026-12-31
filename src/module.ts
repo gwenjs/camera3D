@@ -34,6 +34,7 @@ export default defineGwenModule<Camera3dOptions>({
           from: "@gwenjs/camera3d",
           option: "clock",
           value: "real",
+          topLevel: true,
           what: 'clock: "real"',
         },
       ],
