@@ -51,6 +51,8 @@ Un handle vit plus longtemps que la `Camera` de son entité :
 | `activate`, `deactivate`, `setRotation`, `setFov`, `setZoom` | lève [`CAMERA:NOT_A_CAMERA`](https://gwenjs.github.io/gwen/fr/api/errors#camera-not-a-camera), et n'écrit rien | ne fait rien : un nettoyage peut appeler `deactivate()` |
 | `setPosition`, `follow`, `followThirdPerson`, `firstPerson`, `orbit`, `playPath`, `shake` | lève la même erreur | lève la même erreur |
 
+Tant qu'une boucle de query est ouverte, le moteur [retient les ajouts, les retraits et les destructions](https://gwenjs.github.io/gwen/fr/api/camera-core#verbs-in-a-query-loop). Les appels de ce tableau les comptent : une caméra créée là est acceptée, une caméra retirée là lève `CAMERA:NOT_A_CAMERA`, et deux secousses s'additionnent. `setOrbitAngle()` et `getOrbitAngle()` voient une orbite lancée là. La cible d'un suivi est l'exception : créée là, elle lève `CAMERA:FOLLOW_TARGET_DEAD` ; détruite là, elle est encore acceptée.
+
 ### Méthodes partagées
 
 #### `follow(targetId, opts?)`

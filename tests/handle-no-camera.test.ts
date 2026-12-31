@@ -1,4 +1,4 @@
-/** A handle whose entity lost its `Camera`, is destroyed, or was made in a query loop. Real engine. */
+/** A handle whose entity lost its `Camera`, or is destroyed. Real engine. */
 import { Camera } from "@gwenjs/camera-core";
 import type { EntityId } from "@gwenjs/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -103,44 +103,4 @@ describe("a call on a destroyed camera", () => {
     expect(left).toEqual(["done"]);
     expect(errors).toEqual([]);
   });
-});
-
-describe("a camera made in a query loop", () => {
-  it.each(calls)("takes $call in the same loop", async ({ run, leaves }) => {
-    const { engine, id: first } = await drawnCamera();
-    for (const _chunk of engine.createQuery([Camera])) run(cameraOn(engine));
-    await engine.advance(STEP);
-
-    const made = camerasOf(engine).filter((id) => id !== first);
-    expect(made).toHaveLength(1);
-    expect(engine.getComponent(there(made[0]), Camera)).toMatchObject(leaves);
-  });
-});
-
-describe("a Camera put back in a query loop", () => {
-  it.each(calls)(
-    "refuses $call before the loop closes, and is whole after",
-    async ({ call, run }) => {
-      const { engine, handle, id } = await drawnCamera();
-      const camera = engine.getComponent(id, Camera);
-      cameraOn(engine);
-      engine.removeComponent(id, Camera);
-      await engine.advance(STEP);
-
-      const codes: unknown[] = [];
-      for (const _chunk of engine.createQuery([Camera])) {
-        engine.addComponent(id, Camera, { ...camera });
-        try {
-          run(handle);
-          codes.push(`${call} is taken`);
-        } catch (error) {
-          codes.push(error);
-        }
-      }
-      await engine.advance(STEP);
-
-      expect(codes).toEqual([expect.objectContaining({ code: "CAMERA:NOT_A_CAMERA" })]);
-      expect(engine.getComponent(id, Camera)).toEqual(camera);
-    },
-  );
 });

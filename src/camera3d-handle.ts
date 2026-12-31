@@ -23,6 +23,7 @@ import {
   setCameraViewport,
 } from "@gwenjs/camera-core";
 import type { FollowOpts } from "@gwenjs/camera-core";
+import { getComponentAfterPendingOps, isAliveAfterPendingOps } from "#gwen/core";
 import { cameraBoundsOf } from "./bounds.js";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
 import { aims, requireCamera3D } from "./require-camera3d.js";
@@ -56,12 +57,12 @@ export function createCamera3DHandle(
 
   /**
    * Refuses `call` on a live entity with no `Camera`: the write would make a camera full of `NaN`.
-   * A destroyed entity passes, and nothing is written: a cleanup can call `deactivate()`. A camera made
-   * in an open query loop passes too: its entity is not alive before the loop closes.
+   * A destroyed entity passes, and nothing is written: a cleanup can call `deactivate()`. Both reads
+   * count what an open query loop holds back, so a call answers the same in a loop and out of it.
    */
   function refuseNoCamera(call: string): void {
-    if (engine.isAlive(id) && !engine.hasComponent(id, Camera))
-      throw new CameraNotACameraError(id, call);
+    if (getComponentAfterPendingOps(engine, id, Camera) !== undefined) return;
+    if (isAliveAfterPendingOps(engine, id)) throw new CameraNotACameraError(id, call);
   }
 
   return {
@@ -185,7 +186,7 @@ export function createCamera3DHandle(
       engine.removeComponent(id, LookAtTarget);
       clearCameraPath(engine, id);
       // Read before the component is rewritten: an omitted angle keeps the current one.
-      const previousOrbit = engine.getComponent(id, OrbitBehavior);
+      const previousOrbit = getComponentAfterPendingOps(engine, id, OrbitBehavior);
       engine.addComponent(id, OrbitBehavior, {
         targetX: opts.target.x,
         targetY: opts.target.y,
@@ -199,12 +200,12 @@ export function createCamera3DHandle(
     },
 
     getOrbitAngle() {
-      const orbit = engine.getComponent(id, OrbitBehavior);
+      const orbit = getComponentAfterPendingOps(engine, id, OrbitBehavior);
       return orbit?.angle;
     },
 
     setOrbitAngle(angle) {
-      const orbit = engine.getComponent(id, OrbitBehavior);
+      const orbit = getComponentAfterPendingOps(engine, id, OrbitBehavior);
       if (!orbit) {
         log.warn("setOrbitAngle() ignored: the camera does not orbit, call orbit() first");
         return;
