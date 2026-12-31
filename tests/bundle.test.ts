@@ -63,6 +63,16 @@ describe("the bundle of a game", () => {
     }).toEqual({ prod: false, dev: true });
   });
 
+  it("a prod build holds nothing of the check of the plugin, and a dev build holds it", async () => {
+    const used = `import { use3DCamera } from "@gwenjs/camera3d";\nconsole.log(use3DCamera);\n`;
+    const line = "await engine.use(Camera3DPlugin())";
+
+    expect({
+      prod: (await bundleOf(used, false)).includes(line),
+      dev: (await bundleOf(used, true)).includes(line),
+    }).toEqual({ prod: false, dev: true });
+  });
+
   it("a prod build holds nothing of the check of the bounds, and a dev build holds it", async () => {
     const used = `import { use3DCamera } from "@gwenjs/camera3d";\nconsole.log(use3DCamera);\n`;
     const [prod, dev] = [await bundleOf(used, false), await bundleOf(used, true)];
