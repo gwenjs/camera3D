@@ -131,6 +131,7 @@ export interface Camera3DHandle {
    * @param waypoints - Ordered path waypoints to play.
    * @param opts - Playback options such as looping or completion callbacks.
    * @throws {CameraEmptyPathError} if `waypoints` is empty. Logs `error` before throwing.
+   * @throws {GwenPluginNotFoundError} In dev, when `Camera3DPlugin` is not installed and a waypoint has a `lookAt`.
    */
   playPath(waypoints: CameraWaypoint[], opts?: PathOpts): void;
 
@@ -187,6 +188,7 @@ export interface Camera3DHandle {
    *   on the world axes. @default "heading"
    * @param opts.lookAt  - Entity id or world position to orient toward.
    * @param opts.lerp    - Share of the distance covered per 1/60 s, 0 to 1. @default 0.08
+   * @throws {GwenPluginNotFoundError} In dev, when `Camera3DPlugin` is not installed and `lookAt` is given.
    */
   followThirdPerson(
     targetId: EntityId,
@@ -207,6 +209,7 @@ export interface Camera3DHandle {
    * @param targetId - Entity whose transform drives the camera.
    * @param opts.eyeOffset - Eye position in the heading space of the target (it turns with the
    *   target yaw). @default { x:0, y:1.7, z:0 }
+   * @throws {GwenPluginNotFoundError} In dev, when `Camera3DPlugin` is not installed.
    */
   firstPerson(targetId: EntityId, opts?: { eyeOffset?: Vec3 }): void;
 
@@ -222,6 +225,7 @@ export interface Camera3DHandle {
    *   `Math.PI / 2` on the +X side. Omitted: an already orbiting camera keeps its current angle,
    *   any other camera starts at 0. An explicit 0 is honoured. The angle is not normalised (stored as an f32,
    *   so it reads back rounded).
+   * @throws {GwenPluginNotFoundError} In dev, when `Camera3DPlugin` is not installed.
    */
   orbit(opts: {
     target: Vec3;
@@ -263,6 +267,7 @@ export interface Camera3DHandle {
    *
    * Adds `LookAtTarget` component.
    * @param target - Entity id or world-space position to face.
+   * @throws {GwenPluginNotFoundError} In dev, when `Camera3DPlugin` is not installed.
    */
   lookAt(target: EntityId | Vec3): void;
 

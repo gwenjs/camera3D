@@ -25,6 +25,7 @@ import type { FollowOpts } from "@gwenjs/camera-core";
 import type { Vec3 } from "@gwenjs/math";
 import { cameraBoundsOf } from "./bounds.js";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "./components.js";
+import { aims, requireCamera3D } from "./require-camera3d.js";
 import type { Bounds, Camera3DHandle } from "./types.js";
 
 /**
@@ -77,6 +78,8 @@ export function createCamera3DHandle(
         log.error(`[${CameraErrorCodes.EMPTY_PATH}] ${err.message} — ${err.hint}`);
         throw err;
       }
+      if ((typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true) && aims(waypoints))
+        requireCamera3D(engine, id, "playPath", "The lookAt of a waypoint");
       clearCameraFollow(engine, id);
       setCameraPath(engine, id, { waypoints, opts: opts ?? {}, elapsed: 0 });
       engine.addComponent(id, CameraPath, { index: 0, progress: 0 });
@@ -114,6 +117,8 @@ export function createCamera3DHandle(
     // ── 3D-specific behaviours ─────────────────────────────────────────────
 
     followThirdPerson(targetId, opts) {
+      if ((typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true) && opts?.lookAt !== undefined)
+        requireCamera3D(engine, id, "followThirdPerson", "The lookAt option");
       // Forward is -Z: `z: 6` in the heading space of the target is behind it.
       followTransform(targetId, {
         lerp: opts?.lerp ?? 0.08,
@@ -146,6 +151,8 @@ export function createCamera3DHandle(
     },
 
     firstPerson(targetId, opts) {
+      if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+        requireCamera3D(engine, id, "firstPerson");
       // The eye turns with the target: its offset is in the heading space.
       followTransform(targetId, {
         lerp: 1, // instant
@@ -163,6 +170,8 @@ export function createCamera3DHandle(
     },
 
     orbit(opts) {
+      if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+        requireCamera3D(engine, id, "orbit");
       clearCameraFollow(engine, id);
       engine.removeComponent(id, LookAtTarget);
       clearCameraPath(engine, id);
@@ -195,6 +204,8 @@ export function createCamera3DHandle(
     },
 
     lookAt(target) {
+      if (typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true)
+        requireCamera3D(engine, id, "lookAt");
       engine.removeComponent(id, OrbitBehavior);
       if (typeof target === "bigint") {
         engine.addComponent(id, LookAtTarget, {
