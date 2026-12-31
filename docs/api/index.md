@@ -44,6 +44,13 @@ In each case, the [bounds](#setbounds-bounds) apply from the first picture: the 
 
 Returned by `use3DCamera()` and `Camera3dService.getCamera3dHandle()`.
 
+A handle outlives the `Camera` of its entity:
+
+| Call | The entity is alive and has no `Camera` | The entity is destroyed |
+|---|---|---|
+| `activate`, `deactivate`, `setRotation`, `setFov`, `setZoom` | throws [`CAMERA:NOT_A_CAMERA`](https://gwenjs.github.io/gwen/api/errors#camera-not-a-camera), and writes nothing | does nothing: a cleanup can call `deactivate()` |
+| `setPosition`, `follow`, `followThirdPerson`, `firstPerson`, `orbit`, `playPath`, `shake` | throws the same error | throws the same error |
+
 ### Shared methods
 
 #### `follow(targetId, opts?)`

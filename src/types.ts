@@ -168,9 +168,19 @@ export interface Camera3DHandle {
    */
   shake(intensity: number, opts?: ShakeOpts): void;
 
-  /** Enable rendering of this camera. */
+  /**
+   * Enable rendering of this camera.
+   *
+   * @throws {CameraNotACameraError} `CAMERA:NOT_A_CAMERA` when the live entity has no `Camera`. A
+   *   destroyed one: the call does nothing.
+   */
   activate(): void;
-  /** Disable rendering of this camera. */
+  /**
+   * Disable rendering of this camera.
+   *
+   * @throws {CameraNotACameraError} `CAMERA:NOT_A_CAMERA` when the live entity has no `Camera`. A
+   *   destroyed one: the call does nothing.
+   */
   deactivate(): void;
 
   // ── 3D-specific behaviours ────────────────────────────────────────────────
@@ -277,6 +287,8 @@ export interface Camera3DHandle {
    * @param x - Rotation around the X axis.
    * @param y - Rotation around the Y axis.
    * @param z - Rotation around the Z axis.
+   * @throws {CameraNotACameraError} `CAMERA:NOT_A_CAMERA` when the live entity has no `Camera`. A
+   *   destroyed one: the call does nothing.
    */
   setRotation(x: number, y: number, z: number): void;
 
@@ -284,6 +296,8 @@ export interface Camera3DHandle {
    * Set the vertical field of view in radians.
    *
    * @param fov - Perspective field of view value.
+   * @throws {CameraNotACameraError} `CAMERA:NOT_A_CAMERA` when the live entity has no `Camera`. A
+   *   destroyed one: the call does nothing.
    */
   setFov(fov: number): void;
 
@@ -291,6 +305,8 @@ export interface Camera3DHandle {
    * Set orthographic zoom.
    *
    * @param zoom - Orthographic zoom factor.
+   * @throws {CameraNotACameraError} `CAMERA:NOT_A_CAMERA` when the live entity has no `Camera`. A
+   *   destroyed one: the call does nothing.
    */
   setZoom(zoom: number): void;
 }
