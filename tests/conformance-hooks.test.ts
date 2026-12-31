@@ -28,6 +28,7 @@ import {
 import { NO_TARGET } from "../src/components.js";
 import { quatFromEuler } from "@gwenjs/math";
 import { installTargets, targetAt } from "./support/cameras.js";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -83,7 +84,7 @@ interface WatchedEvent {
 function watchEvents(engine: GwenEngine): WatchedEvent[] {
   const events: WatchedEvent[] = [];
   engine.errors.on((event) => {
-    events.push(event as WatchedEvent);
+    events.push(event);
   });
   return events;
 }
@@ -160,23 +161,25 @@ function addLookAt(
 /** Turns `camera` to (0.1, 0.2, 0.3), so a look-at that resets the rotation is seen. */
 function turn(engine: GwenEngine, camera: EntityId): void {
   engine.addComponent(camera, Camera, {
-    ...engine.getComponent(camera, Camera)!,
+    ...there(engine.getComponent(camera, Camera), "the camera"),
     rotX: 0.1,
     rotY: 0.2,
     rotZ: 0.3,
   });
 }
 
+type Euler = readonly [number, number, number];
+
 /** Pitch, yaw and roll of `camera`, each to 5 decimals. */
-function expectRotation(engine: GwenEngine, camera: EntityId, [x, y, z]: number[]): void {
-  const { rotX, rotY, rotZ } = engine.getComponent(camera, Camera)!;
-  expect(rotX).toBeCloseTo(x!, 5);
-  expect(rotY).toBeCloseTo(y!, 5);
-  expect(rotZ).toBeCloseTo(z!, 5);
+function expectRotation(engine: GwenEngine, camera: EntityId, [x, y, z]: Euler): void {
+  const { rotX, rotY, rotZ } = there(engine.getComponent(camera, Camera), "the camera");
+  expect(rotX).toBeCloseTo(x, 5);
+  expect(rotY).toBeCloseTo(y, 5);
+  expect(rotZ).toBeCloseTo(z, 5);
 }
 
 /** Up and to the right of a camera at the origin: pitch pi / 4, yaw -pi / 2, the roll is kept. */
-const FACING_UP_RIGHT = [Math.PI / 4, -Math.PI / 2, 0.3];
+const FACING_UP_RIGHT: Euler = [Math.PI / 4, -Math.PI / 2, 0.3];
 
 const FOV_PATH: CameraWaypoint[] = [{ position: { x: 0, y: 0, z: 0 }, duration: 2, fov: 1.2 }];
 
@@ -256,7 +259,7 @@ describe("Camera3DExtensionSystem on the hook-only core: look-at and path", () =
 
     await engine.advance(1 / 60);
 
-    const { rotX, rotY } = engine.getComponent(camera, Camera)!;
+    const { rotX, rotY } = there(engine.getComponent(camera, Camera), "the camera");
     expect(rotY).toBeCloseTo(Math.PI / 2, 6);
     expect(rotX).toBeCloseTo(Math.PI / 4, 6);
   });
@@ -400,7 +403,7 @@ describe("Camera3DPlugin on the hook-only core", () => {
     const error = await rejection(engine.use(Camera3DPlugin()));
 
     expect(error).toBeInstanceOf(GwenPluginDependencyError);
-    expect((error as Error).message).toContain("camera-core");
+    expect(error).toHaveProperty("message", expect.stringContaining("camera-core"));
   });
 });
 

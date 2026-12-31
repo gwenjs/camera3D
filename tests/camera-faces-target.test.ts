@@ -23,6 +23,7 @@ import {
 import type { RenderView } from "@gwenjs/renderer-core";
 import { LookAtTarget, NO_TARGET, OrbitBehavior } from "../src/components.js";
 import { Camera3DPlugin } from "../src/plugin.js";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -77,7 +78,7 @@ function addFixedLookAt(engine: GwenEngine, camera: EntityId, point: Vec3): void
 }
 
 function positionOf(engine: GwenEngine, id: EntityId): Vec3 {
-  const camera = engine.getComponent(id, Camera)!;
+  const camera = there(engine.getComponent(id, Camera), "the camera");
   return [camera.x, camera.y, camera.z];
 }
 
@@ -92,7 +93,7 @@ function renderedForward(engine: GwenEngine): Vec3 {
   };
   expect(writeCameraViews(engine, [view])).toBe(1);
   const m = view.viewMatrix;
-  return [-m[2]!, -m[6]!, -m[10]!];
+  return [-there(m[2]), -there(m[6]), -there(m[10])];
 }
 
 /** Cosine of the angle between the rendered forward and the direction from `from` to `to`. */
@@ -169,7 +170,7 @@ describe("a camera on its own look-at target", () => {
     await engine.advance(1 / 60);
 
     // The look-at writes rotX and rotY (zero on its own target) and leaves rotZ alone.
-    const { rotX, rotY, rotZ } = engine.getComponent(camera, Camera)!;
+    const { rotX, rotY, rotZ } = there(engine.getComponent(camera, Camera), "the camera");
     expect(rotX).toBeCloseTo(0, 6);
     expect(rotY).toBeCloseTo(0, 6);
     expect(rotZ).toBeCloseTo(0.3, 6);

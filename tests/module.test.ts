@@ -1,15 +1,25 @@
+import type { GwenKit } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import camera3dModule from "../src/module.js";
 
 describe("the camera3d module", () => {
   it("the module adds a PluginDeclaration with requires camera-core", async () => {
     const added: unknown[] = [];
-    const kit = {
-      addPlugin: (declaration: unknown) => added.push(declaration),
-      addAutoImports: () => undefined,
+    const other = () => {
+      throw new Error("the module calls another method of the kit");
+    };
+    const kit: GwenKit = {
+      addPlugin: (declaration) => added.push(declaration),
+      addAutoImports: () => {},
+      addVitePlugin: other,
+      addSourceTransform: other,
+      extendViteConfig: other,
+      hook: other,
+      useFeature: other,
+      options: {},
     };
 
-    await camera3dModule.setup({ layers: { main: { order: 0 } } }, kit as never);
+    await camera3dModule.setup({ layers: { main: { order: 0 } } }, kit);
 
     expect(added).toEqual([
       {

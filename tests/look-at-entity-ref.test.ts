@@ -48,7 +48,7 @@ interface WatchedEvent {
 function watchEvents(engine: GwenEngine): WatchedEvent[] {
   const events: WatchedEvent[] = [];
   engine.errors.on((event) => {
-    events.push(event as WatchedEvent);
+    events.push(event);
   });
   return events;
 }

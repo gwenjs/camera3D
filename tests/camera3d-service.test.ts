@@ -5,7 +5,7 @@ import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraCorePlugin, getCameraViewport } from "@gwenjs/camera-core";
 import { Camera3DPlugin } from "../src/plugin.js";
-import type { Camera3dService } from "../src/types.js";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -52,9 +52,8 @@ describe("Camera3dService", () => {
     const service = engine.inject("camera3d");
     service.getCamera3dHandle({ viewport: "main" });
 
-    const camId = cameraOn(engine, "main");
-    expect(camId).toBeDefined();
-    const cam = engine.getComponent(camId!, Camera);
+    const camId = there(cameraOn(engine, "main"), "the camera");
+    const cam = engine.getComponent(camId, Camera);
     expect(cam?.projectionType).toBe(1);
     expect(cam?.active).toBe(1);
     expect(cam?.fov).toBeCloseTo(Math.PI / 3);
@@ -75,8 +74,8 @@ describe("Camera3dService", () => {
       projection: { type: "orthographic", zoom: 3 },
     });
 
-    const camId = cameraOn(engine, "main");
-    const cam = engine.getComponent(camId!, Camera);
+    const camId = there(cameraOn(engine, "main"), "the camera");
+    const cam = engine.getComponent(camId, Camera);
     expect(cam?.projectionType).toBe(0);
     expect(cam?.zoom).toBeCloseTo(3);
   });
@@ -88,7 +87,10 @@ describe("Camera3dService", () => {
 
     expect(Camera3DPlugin().provides).toEqual(["camera3d"]);
     expect(typeof engine.tryInject("camera3d")?.getCamera3dHandle).toBe("function");
-    expect(engine.tryInject(oldKey as never)).toBeUndefined();
+    const { services } = there(engine.tryInject("introspection"), "the introspection").snapshot();
+    const keys = services.map(({ key }) => key);
+    expect(keys).toContain("camera3d");
+    expect(keys).not.toContain(oldKey);
   });
 
   it("Camera3DPlugin requires camera-core and the viewportManager service", () => {

@@ -8,6 +8,7 @@ import { Camera, CameraCorePlugin, getCameraViewport } from "@gwenjs/camera-core
 import { CameraViewportNotFoundError } from "@gwenjs/camera-core";
 import { use3DCamera } from "../src/use-3d-camera";
 import { Camera3DPlugin } from "../src/plugin";
+import { there } from "./support/there.js";
 
 const engines: GwenEngine[] = [];
 
@@ -44,9 +45,8 @@ describe("use3DCamera", () => {
         engine.run(() => withCleanup(() => use3DCamera({ viewport: "main" })));
 
         // Locate the camera entity through its viewport binding
-        const camId = cameraOn(engine, "main");
-        expect(camId).toBeDefined();
-        const cam = engine.getComponent(camId!, Camera);
+        const camId = there(cameraOn(engine, "main"), "the camera");
+        const cam = engine.getComponent(camId, Camera);
         expect(cam?.projectionType).toBe(1);
         expect(cam?.active).toBe(1);
         expect(cam?.fov).toBeCloseTo(Math.PI / 3);
@@ -58,9 +58,8 @@ describe("use3DCamera", () => {
             withCleanup(() => use3DCamera({ viewport: "main", projection: { type: "orthographic", zoom: 2 } }))
         );
 
-        const camId = cameraOn(engine, "main");
-        expect(camId).toBeDefined();
-        const cam = engine.getComponent(camId!, Camera);
+        const camId = there(cameraOn(engine, "main"), "the camera");
+        const cam = engine.getComponent(camId, Camera);
         expect(cam?.projectionType).toBe(0);
         expect(cam?.zoom).toBeCloseTo(2);
     });
@@ -96,14 +95,13 @@ describe("use3DCamera", () => {
         );
 
         // Entity should exist after creation
-        const camId = cameraOn(engine, "main");
-        expect(camId).toBeDefined();
-        expect(engine.getComponent(camId!, Camera)).not.toBeNull();
+        const camId = there(cameraOn(engine, "main"), "the camera");
+        expect(engine.getComponent(camId, Camera)).not.toBeNull();
 
         // Trigger cleanup
         dispose();
 
         // Entity should be destroyed
-        expect(engine.getComponent(camId!, Camera)).toBeFalsy();
+        expect(engine.getComponent(camId, Camera)).toBeFalsy();
     });
 });
