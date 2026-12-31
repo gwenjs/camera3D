@@ -12,6 +12,7 @@ import {
   CameraBounds,
   CameraPath,
   CameraErrorCodes,
+  CameraNotACameraError,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
   addCameraShake,
@@ -51,6 +52,16 @@ export function createCamera3DHandle(
    */
   function followTransform(targetId: EntityId, opts: FollowOpts | undefined): void {
     setCameraFollow(engine, id, targetId, { ...opts, source: "3d" });
+  }
+
+  /**
+   * Refuses `call` on a live entity with no `Camera`: the write would make a camera full of `NaN`.
+   * A destroyed entity passes, and nothing is written: a cleanup can call `deactivate()`. A camera made
+   * in an open query loop passes too: its entity is not alive before the loop closes.
+   */
+  function refuseNoCamera(call: string): void {
+    if (engine.isAlive(id) && !engine.hasComponent(id, Camera))
+      throw new CameraNotACameraError(id, call);
   }
 
   return {
@@ -104,9 +115,11 @@ export function createCamera3DHandle(
     },
 
     activate() {
+      refuseNoCamera("activate");
       engine.addComponent(id, Camera, { active: 1 });
     },
     deactivate() {
+      refuseNoCamera("deactivate");
       engine.addComponent(id, Camera, { active: 0 });
     },
 
@@ -223,14 +236,17 @@ export function createCamera3DHandle(
     },
 
     setRotation(x, y, z) {
+      refuseNoCamera("setRotation");
       engine.addComponent(id, Camera, { rotX: x, rotY: y, rotZ: z });
     },
 
     setFov(fov) {
+      refuseNoCamera("setFov");
       engine.addComponent(id, Camera, { fov });
     },
 
     setZoom(zoom) {
+      refuseNoCamera("setZoom");
       engine.addComponent(id, Camera, { zoom });
     },
   };
