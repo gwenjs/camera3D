@@ -4,7 +4,7 @@ import { GwenPluginNotFoundError } from "@gwenjs/schema";
 import type { GwenEngineState, GwenPluginEngine } from "@gwenjs/schema";
 
 /** The part of the engine the check reads: how far it is, and what is installed. */
-interface CheckedEngine extends Pick<GwenPluginEngine, "hooks"> {
+export interface CheckedEngine extends Pick<GwenPluginEngine, "hooks"> {
   readonly state: GwenEngineState;
   getStats(): { readonly plugins: readonly string[] };
 }
@@ -16,7 +16,7 @@ interface CheckedEngine extends Pick<GwenPluginEngine, "hooks"> {
 const DRAWS_CAMERAS = "CameraSystem";
 
 /** In a scene, or once the engine runs, the plugins are there. Before that, camera-core can still come. */
-function installsAreOver(engine: CheckedEngine): boolean {
+export function installsAreOver(engine: CheckedEngine): boolean {
   return engine.state !== "idle" || typeof getCurrentScope()?.scene === "string";
 }
 

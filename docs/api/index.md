@@ -36,7 +36,7 @@ In each case, the [bounds](#setbounds-bounds) apply from the first picture: the 
 
 **Throws:** `CameraViewportNotFoundError` if the viewport is not registered. Viewports declared in `gwen.config.ts`, or the default `main` when none is declared, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. `viewport:add` is emitted at install, and `set()` on an already registered id is a resize.
 
-**Throws:** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) in dev when camera-core is not installed: nothing would draw the camera. In a scene, or on a running engine, the call throws before any entity exists. In the setup of a plugin or a system before the start, camera-core can still come: `engine.start()` rejects if it did not. The fix is `modules: [camera3d()]` in `gwen.config.ts`. With no config file, await `engine.use(CameraCorePlugin())` before the first scene: a scene that installs it itself with `useSystem()` makes its camera in `onEnter`, not in its factory. `Camera3DPlugin` itself is not needed to draw the camera, but `lookAt`, `firstPerson`, `orbit` and the `lookAt` of a path waypoint need it.
+**Throws:** `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) in dev when camera-core is not installed: nothing would draw the camera. In a scene, or on a running engine, the call throws before any entity exists. In the setup of a plugin or a system before the start, camera-core can still come: `engine.start()` rejects if it did not. The fix is `modules: [camera3d()]` in `gwen.config.ts`. With no config file, await `engine.use(CameraCorePlugin())` before the first scene: a scene that installs it itself with `useSystem()` makes its camera in `onEnter`, not in its factory. `Camera3DPlugin` itself is not needed to draw the camera, but [some calls need it](#without-the-plugin).
 
 ---
 
@@ -219,6 +219,23 @@ await engine.use(Camera3DPlugin())
 ```
 
 Runs the orbit on `engine:before-update`, the look-at of each camera once it has its place (a camera adjuster of `@gwenjs/camera-core`, for a camera that is active), and registers the `Camera3dService` under `'camera3d'`. On a camera that looks at something, the look-at wins over a `setRotation()` of the same step.
+
+### Without the plugin
+
+A camera is drawn without `Camera3DPlugin`: camera-core is enough. These calls need the plugin, or `Camera3DExtensionSystem` on its own:
+
+- `lookAt()`, `firstPerson()` and `orbit()`
+- `followThirdPerson()` with a `lookAt`
+- `playPath()` with a `lookAt` on a waypoint
+
+In dev, they throw `GwenPluginNotFoundError` (`CORE:PLUGIN_NOT_FOUND`) without it, and the camera keeps what it did. In production there is no check: the camera still follows its target or plays its path, but it does not turn. `lookAt()` has no effect, and `orbit()` stops the follow or the path and leaves the camera where it is.
+
+```txt
+[lookAt()] Plugin or service "@gwenjs/camera3d" is not installed.
+Fix: Add this line to gwen.config.ts: modules: [camera3d()]. With no config file, await engine.use(Camera3DPlugin()) before the first scene.
+```
+
+In the setup of a plugin or a system before the start, the plugin can still come: `engine.start()` rejects if it did not. In a scene, or on a running engine, it has to be there at the call: one that is installed just after is too late. A scene that installs `Camera3DExtensionSystem` with `useSystem()` makes these calls in `onEnter`, not in its factory nor in the setup of its systems.
 
 ---
 
