@@ -5,14 +5,17 @@ import camera3dModule from "../src/module.js";
 describe("the camera3d module", () => {
   it("the module adds a PluginDeclaration with requires camera-core", async () => {
     const added: unknown[] = [];
+    const other = () => {
+      throw new Error("the module calls another method of the kit");
+    };
     const kit: GwenKit = {
       addPlugin: (declaration) => added.push(declaration),
       addAutoImports: () => {},
-      addVitePlugin: () => {},
-      addSourceTransform: () => {},
-      extendViteConfig: () => {},
-      hook: () => {},
-      useFeature: () => {},
+      addVitePlugin: other,
+      addSourceTransform: other,
+      extendViteConfig: other,
+      hook: other,
+      useFeature: other,
       options: {},
     };
 
