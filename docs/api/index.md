@@ -51,6 +51,8 @@ A handle outlives the `Camera` of its entity:
 | `activate`, `deactivate`, `setRotation`, `setFov`, `setZoom` | throws [`CAMERA:NOT_A_CAMERA`](https://gwenjs.github.io/gwen/api/errors#camera-not-a-camera), and writes nothing | does nothing: a cleanup can call `deactivate()` |
 | `setPosition`, `follow`, `followThirdPerson`, `firstPerson`, `orbit`, `playPath`, `shake` | throws the same error | throws the same error |
 
+While a query loop is open, the engine [holds back the adds, the removals and the destroys](https://gwenjs.github.io/gwen/api/camera-core#verbs-in-a-query-loop). The calls of this table count them: a camera made there is accepted, a camera removed there throws `CAMERA:NOT_A_CAMERA`, and two shakes add up. `setOrbitAngle()` and `getOrbitAngle()` see an orbit started there. The target of a follow is the exception: one made there throws `CAMERA:FOLLOW_TARGET_DEAD`, one destroyed there is still accepted.
+
 ### Shared methods
 
 #### `follow(targetId, opts?)`
