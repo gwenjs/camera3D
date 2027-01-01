@@ -13,6 +13,9 @@ import type { Camera3dOptions } from "./types.js";
 
 export type { Camera3dOptions } from "./types.js";
 
+/** The key `clock` of the options themselves asks for the real clock. */
+const REAL = { option: "clock", value: "real", topLevel: true, what: 'clock: "real"' } as const;
+
 export default defineGwenModule<Camera3dOptions>({
   meta: {
     name: "@gwenjs/camera3d",
@@ -22,21 +25,15 @@ export default defineGwenModule<Camera3dOptions>({
     layers: { main: { order: 0 } },
   },
   // `cameraRealClock` belongs to the camera-core module (its flag). This module only adds the
-  // calls of this package that put a camera on real time. The service method
-  // `getCamera3dHandle` is not an export: the build cannot see it, and the feature stays on
-  // wherever a modal overlay can exist (`sceneStack`).
+  // calls of this package that put a camera, or one shake, on real time. `getCamera3dHandle` and
+  // `shake` are methods: the build reads their name, whatever the object.
   features: [
     {
       name: "cameraRealClock",
       uses: [
-        {
-          call: "use3DCamera",
-          from: "@gwenjs/camera3d",
-          option: "clock",
-          value: "real",
-          topLevel: true,
-          what: 'clock: "real"',
-        },
+        { call: "use3DCamera", from: "@gwenjs/camera3d", ...REAL },
+        { method: "getCamera3dHandle", argument: 0, ...REAL },
+        { method: "shake", argument: 1, ...REAL },
       ],
     },
   ],
